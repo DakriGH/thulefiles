@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ThuleFiles</title>
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>ThuleFiles</h1>
+    <p class="sotto">Mandare un file da un computer all'altro, direttamente, di qualunque misura.</p>
+  </header>
+
+  <!-- MANDARE -->
+  <section id="manda" hidden>
+    <div class="riquadro">
+      <div class="riga"><span class="etichetta">File</span><label class="tasto" for="file">Scegli un file…</label><input type="file" id="file" hidden></div>
+      <p id="scelto" class="tenue">nessuno: sceglilo o trascinalo qui</p>
+      <div class="riga"><span class="etichetta">Scade dopo</span>
+        <div class="segmenti" id="durata"><button data-v="3600" type="button">1 ora</button><button data-v="86400" type="button" class="scelto">24 ore</button><button data-v="604800" type="button">7 giorni</button></div></div>
+      <div class="riga"><span class="etichetta">Scaricamenti al massimo</span>
+        <div class="segmenti" id="massimo"><button data-v="1" type="button">1</button><button data-v="5" type="button" class="scelto">5</button><button data-v="20" type="button">20</button></div></div>
+      <div class="azioni"><button id="crea" class="primario" type="button" disabled>Crea il link</button></div>
+    </div>
+    <div class="riquadro" id="incolla">
+      <div class="riga"><span class="etichetta">Hai ricevuto un link?</span><input id="linkIncollato" type="text" autocomplete="off" placeholder="incollalo qui"><button id="apriLink" class="tasto" type="button">Apri</button></div>
+    </div>
+    <div class="riquadro" id="condivisione" hidden>
+      <div class="riga"><span class="etichetta">Link</span><button id="copia" class="tasto" type="button">Copia</button></div>
+      <p id="link" class="mono link"></p>
+      <p id="statoManda" class="tenue"></p>
+      <p class="impronta">SHA-256 <span id="shaManda" class="mono"></span></p>
+      <div id="richieste"></div>
+      <div class="azioni"><button id="revoca" class="pericolo" type="button">Revoca</button></div>
+      <p class="avviso">Tieni aperta questa pagina finché serve: il file parte da qui.</p>
+      <h2>Registro</h2>
+      <ol id="registro" class="tenue"></ol>
+    </div>
+  </section>
+
+  <!-- RICEVERE -->
+  <section id="ricevi" hidden>
+    <div class="riquadro">
+      <div class="riga"><span class="etichetta">Il tuo nome</span><input id="nome" type="text" maxlength="60" autocomplete="off" placeholder="così chi manda sa chi sei"></div>
+      <div class="azioni"><button id="chiedi" class="primario" type="button">Chiedi il file</button></div>
+      <p id="statoRicevi" class="tenue"></p>
+      <div id="fileRicevuto" hidden>
+        <p><strong id="nomeFile"></strong> · <span id="misuraFile"></span></p>
+        <p class="impronta">SHA-256 atteso <span id="shaAtteso" class="mono"></span></p>
+        <div class="azioni"><button id="salva" class="primario" type="button">Salva il file…</button></div>
+        <div class="barra"><div id="avanzamento"></div></div>
+        <p id="esito"></p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="avviso">
+    <p>In una condivisione diretta gli indirizzi IP si vedono: chi scarica vede quello di chi manda, e viceversa.</p>
+    <p>Per mettere in contatto i due computer si usano servizi pubblici di terzi (broker MQTT HiveMQ e Mosquitto): ricevono solo messaggi cifrati, mai il file, che viaggia anche lui cifrato.
+       Il segreto del link sta dopo il <span class="mono">#</span> e non arriva mai a nessun server.</p>
+  </footer>
+</main>
+<script src="condividi.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
