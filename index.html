@@ -20,21 +20,18 @@
   <!-- MANDARE -->
   <section id="manda" hidden>
     <div class="riquadro" id="prepara">
-      <input type="file" id="file" hidden>
+      <input type="file" id="file" multiple hidden>
       <label class="rilascio" id="rilascio" for="file">
         <span class="ico ico-24" data-ico="file-import"></span>
-        <span>Trascina qui un file · o <span class="ink">sceglilo</span></span>
+        <span>Trascina qui i file · o <span class="ink">sceglili</span></span>
       </label>
-      <div class="scelto" id="scelto" hidden>
-        <span class="ico ico-18" data-ico="file-import"></span>
-        <span class="nome" id="nomeScelto"></span>
-        <span class="num tenue" id="pesoScelto"></span>
-        <button class="tasto piatto icona" id="togli" type="button" title="Togli il file" aria-label="Togli il file"><span class="ico ico-16" data-ico="x"></span></button>
-      </div>
+      <div id="scelti" hidden></div>
+      <label class="aggiungi ink" for="file" id="aggiungi" hidden>+ Aggiungi altri file</label>
       <div class="opzione"><span class="etichetta">Scade dopo</span>
         <div class="segmenti" id="durata"><span class="pillola"></span><button type="button" data-v="3600">1 ora</button><button type="button" data-v="86400" aria-pressed="true">24 ore</button><button type="button" data-v="604800">7 giorni</button><button type="button" data-v="0">Mai</button></div></div>
       <div class="opzione"><span class="etichetta">Scaricamenti al massimo</span>
         <div class="segmenti" id="massimo"><span class="pillola"></span><button type="button" data-v="1">1</button><button type="button" data-v="5" aria-pressed="true">5</button><button type="button" data-v="20">20</button><button type="button" data-v="0">Senza limite</button></div></div>
+      <div class="opzione"><label class="etichetta" for="chiediPrima">Chiedi prima di mandare</label><input class="interruttore" id="chiediPrima" type="checkbox"></div>
       <div class="fondo"><button class="tasto principale" id="crea" type="button" disabled>Crea il link</button></div>
     </div>
 
@@ -46,7 +43,7 @@
     <div class="riquadro" id="condivisione" hidden>
       <p class="riuscito"><span class="ico ico-16" data-ico="check"></span> Link creato e copiato negli appunti</p>
       <div class="linea"><input class="campo largo mono" id="link" type="text" readonly spellcheck="false"><button class="tasto" id="copia" type="button"><span class="ico ico-18" data-ico="copy"></span><span id="copiaTesto">Copia</span></button></div>
-      <p class="impronta">SHA-256 <button type="button" class="num" id="shaManda" title="clic: copia l'impronta"></button></p>
+      <p class="tenue piccolo" id="riassuntoFile"></p>
       <div class="avviso-forte"><span class="ico ico-18" data-ico="alert-triangle"></span><p><b>Tieni aperta questa pagina (o Thule acceso) finché non hanno scaricato.</b> I file passano direttamente dal tuo PC.</p></div>
       <div class="fondo"><button class="tasto distruttivo" id="revoca" type="button">Revoca il link</button></div>
     </div>
@@ -63,13 +60,12 @@
   <!-- RICEVERE -->
   <section id="ricevi" hidden>
     <div class="riquadro">
-      <div class="file-in-arrivo" id="fileInArrivo" hidden><span class="ico ico-18" data-ico="file-import"></span><span class="nome" id="nomeFile"></span><span class="num tenue" id="pesoFile"></span></div>
       <label class="titolo" for="nome">Il tuo nome</label>
       <input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="come ti vedrà chi manda">
       <div class="fondo"><button class="tasto piatto" id="conThule" type="button" hidden>Apri con Thule</button><button class="tasto principale" id="chiedi" type="button">Chiedi il file</button></div>
       <div class="stato" id="stato" hidden><span class="segno" id="statoSegno"></span><span id="statoTesto"></span><button class="tasto" id="statoGesto" type="button" hidden></button></div>
-      <div id="avanzamento" hidden><div class="barra"><div id="barraRicevi"></div></div><p class="tenue piccolo"><span class="num" id="percentuale">0 %</span> · <span id="velocitaRicevi"></span></p></div>
-      <p class="impronta" id="shaAttesoRiga" hidden>SHA-256 <span class="num" id="shaAtteso"></span></p>
+      <div id="elencoFile" hidden></div>
+      <div class="fondo"><button class="tasto principale" id="tutti" type="button" hidden>Scarica tutti</button></div>
     </div>
   </section>
 

@@ -263,38 +263,48 @@
       let no = opz.valida();
       if (no) { dc.send(JSON.stringify({ t: "no", perche: no })); opz.evento("negata", { req, nome, perche: no }); return; }
       const ip = await indirizzo(pc);
-      const si = await opz.chiedi({ req, nome, browser, ip });
+      // «Chiedi prima di mandare»: se c'e' chiedi, decide chi manda; altrimenti si accetta da soli (dentro scadenza e massimo)
+      const si = await (opz.chiedi ? opz.chiedi({ req, nome, browser, ip }) : opz.accetta({ req, nome, browser, ip }));
       no = opz.valida();
       if (no === "esaurito") no = null;      // lo scaricamento appena accettato conta gia' nel numero: qui contano solo revoca e scadenza
       if (!si || no) { dc.send(JSON.stringify({ t: "no", perche: no || "rifiutato" })); opz.evento("negata", { req, nome, perche: no || "rifiutato" }); return; }
-      const prefisso = casuale(4), tot = Math.max(1, Math.ceil(opz.misura / PEZZO));
-      dc.send(JSON.stringify({ t: "si", manifesto: await cifraJson(k, { nome: opz.nome, misura: opz.misura, sha256: opz.sha256, pezzo: PEZZO, totale: tot, prefisso: b64(prefisso) }, "manifesto|" + nS) }));
-      const via = await prossimo(dc);     // chi riceve ha scelto dove salvare (il browser lo chiede solo dopo un clic)
-      if (via.t !== "via") { opz.evento("negata", { req, nome, perche: "annullato da chi riceve" }); return; }
-      opz.evento("inizio", { req, nome, misura: opz.misura });
-      const BLOCCO = 64; // pezzi letti da Thule in una volta (4 MiB)
-      for (let i = 0; i < tot; i += BLOCCO) {
-        const fine = Math.min(tot, i + BLOCCO), dati = await opz.leggi(i * PEZZO, Math.min(opz.misura, fine * PEZZO));
-        for (let j = i; j < fine; j++) {
-          if (opz.valida() === "revocato") { dc.send(JSON.stringify({ t: "no", perche: "revocato" })); throw new Error("revocato durante lo scaricamento"); }
-          if (fermati.has(req)) { fermati.delete(req); dc.send(JSON.stringify({ t: "no", perche: "interrotto" })); await attendi(200); throw new Error("interrotto da chi manda"); }
-          const pt = dati.subarray((j - i) * PEZZO, Math.min(dati.length, (j - i + 1) * PEZZO));
-          const ct = new Uint8Array(await cs.encrypt({ name: "AES-GCM", iv: nonce(prefisso, j), additionalData: adPezzo(opz.id, j, tot) }, k.enc, pt));
-          if (opz.manometti && opz.manometti() && j === 0) ct[ct.length >> 1] ^= 1;     // solo collaudo: un pezzo cambiato in viaggio
-          await svuota(dc); dc.send(ct);
-          if (j % 16 === 0 || j === tot - 1) opz.evento("avanzamento", { req, fatti: j + 1, totale: tot, byte: Math.min(opz.misura, (j + 1) * PEZZO), misura: opz.misura });
+      const files = opz.files;
+      dc.send(JSON.stringify({ t: "si", manifesto: await cifraJson(k, { files: files.map(f => ({ nome: f.nome, misura: f.misura, sha256: f.sha256, totale: Math.max(1, Math.ceil(f.misura / PEZZO)) })), pezzo: PEZZO }, "manifesto|" + nS) }));
+      // chi riceve chiede un file alla volta («via», indice) finche' non dice «basta»; ogni file ha il suo prefisso casuale (nonce mai ripetuti)
+      for (;;) {
+        const via = await prossimo(dc);
+        if (via.t !== "via" || !(via.indice >= 0 && via.indice < files.length)) break;
+        const ind = via.indice, f = files[ind], tot = Math.max(1, Math.ceil(f.misura / PEZZO)), prefisso = casuale(4);
+        dc.send(JSON.stringify({ t: "file", indice: ind, prefisso: b64(prefisso) }));
+        opz.evento("inizio", { req, nome, indice: ind, file: f.nome, misura: f.misura });
+        const BLOCCO = 64; // pezzi letti in una volta (4 MiB)
+        for (let i = 0; i < tot; i += BLOCCO) {
+          const fine = Math.min(tot, i + BLOCCO), pezzi = await f.leggi(i * PEZZO, Math.min(f.misura, fine * PEZZO));
+          for (let j = i; j < fine; j++) {
+            if (opz.valida() === "revocato") { dc.send(JSON.stringify({ t: "no", perche: "revocato" })); throw new Error("revocato durante lo scaricamento"); }
+            if (fermati.has(req)) { fermati.delete(req); dc.send(JSON.stringify({ t: "no", perche: "interrotto" })); await attendi(200); throw new Error("interrotto da chi manda"); }
+            const pt = pezzi.subarray((j - i) * PEZZO, Math.min(pezzi.length, (j - i + 1) * PEZZO));
+            const ct = new Uint8Array(await cs.encrypt({ name: "AES-GCM", iv: nonce(prefisso, j), additionalData: adPezzo(opz.id + "|" + ind, j, tot) }, k.enc, pt));
+            if (opz.manometti && opz.manometti() && j === 0) ct[ct.length >> 1] ^= 1;     // solo collaudo: un pezzo cambiato in viaggio
+            await svuota(dc); dc.send(ct);
+            if (j % 16 === 0 || j === tot - 1) opz.evento("avanzamento", { req, indice: ind, fatti: j + 1, totale: tot, byte: Math.min(f.misura, (j + 1) * PEZZO), misura: f.misura });
+          }
         }
+        dc.send(JSON.stringify({ t: "fine" }));
+        const esito = await prossimo(dc);
+        opz.evento("finito", { req, nome, indice: ind, file: f.nome, ok: !!(esito && esito.t === "ricevuto" && esito.ok), sha: esito && esito.sha });
       }
-      dc.send(JSON.stringify({ t: "fine" }));
-      const esito = await prossimo(dc);
-      opz.evento("finito", { req, nome, ok: !!(esito && esito.t === "ricevuto" && esito.ok), sha: esito && esito.sha });
+      opz.evento("chiuso", { req, nome });
     }
+    if (!opz.files) opz.files = [{ nome: opz.nome, misura: opz.misura, sha256: opz.sha256, leggi: opz.leggi }];   // un file solo (il collaudo di Thule)
+    if (!opz.accetta) opz.accetta = async () => true;
     await segnale.apri();
     return { interrompi: req => { fermati.add(req); }, chiudi: () => { segnale.chiudi(); Object.keys(conn).forEach(c => { try { conn[c].close(); } catch (e) {} }); }, nome: k.mittente };
   }
 
-  // ================= chi RICEVE (la pagina, o Thule): opz: { link, nome, stato(testo, tipo), manifesto(m) -> Promise<scrittore{scrivi(u8), chiudi()}>,
-  //                    avanzamento(fatti, totale) }  ->  { ok, sha, perche }
+  // ================= chi RICEVE (la pagina, o Thule): opz: { link, nome, stato(testo, tipo), elenco(m) (l'elenco dei file arrivato),
+  //   prossimoFile(m) -> Promise<{indice, scrittore{scrivi(u8), chiudi(), annulla()}} | null>, avanzamento(fatti, totale, file, indice), esitoFile(indice, ok, sha) }
+  //   (per un file solo basta manifesto(file) -> scrittore, come prima)  ->  { ok, sha, perche }
   async function Ricevente(opz) {
     const L = leggiLink(opz.link), k = await chiavi(L.segreto, L.idB);
     const io = "thule-r-" + hex(casuale(12)), conn = b64(casuale(12));
@@ -330,27 +340,43 @@
       if (r.t === "no") return { ok: false, perche: r.perche };
       if (r.t !== "si") return { ok: false, perche: "risposta sconosciuta" };
       const m = await decifraJson(k, r.manifesto, "manifesto|" + sfida.nS);
-      const prefisso = deb64(m.prefisso), sha = new Sha256();
-      let scr;
-      try { scr = await opz.manifesto(m); } catch (e) { scr = null; }
-      if (!scr) { dc.send(JSON.stringify({ t: "annullato" })); await attendi(200); dc.close(); pc.close(); return { ok: false, perche: "annullato" }; }
-      dc.send(JSON.stringify({ t: "via" }));
-      opz.stato("Scarico " + m.nome + "…", "info");
-      for (let i = 0; i < m.totale; i++) {
-        const v = await prossimo(dc);
-        if (!(v instanceof Uint8Array)) { if (scr.annulla) await scr.annulla(); return { ok: false, perche: v.t === "no" ? v.perche : "interrotto" }; }
-        let pt;
-        try { pt = new Uint8Array(await cs.decrypt({ name: "AES-GCM", iv: nonce(prefisso, i), additionalData: adPezzo(L.id, i, m.totale) }, k.enc, v)); }
-        catch (e) { if (scr.annulla) await scr.annulla(); dc.close(); return { ok: false, perche: "manomesso" }; }
-        sha.aggiungi(pt); await scr.scrivi(pt);
-        if (opz.avanzamento && (i % 16 === 0 || i === m.totale - 1)) opz.avanzamento(i + 1, m.totale, m);
+      if (!Array.isArray(m.files) || !m.files.length) return { ok: false, perche: "elenco dei file vuoto" };
+      if (opz.elenco) opz.elenco(m);
+      let prossimoFile = opz.prossimoFile;
+      if (!prossimoFile) { let fatto = false; prossimoFile = async () => { if (fatto) return null; fatto = true; const s = await opz.manifesto(Object.assign({ pezzo: m.pezzo }, m.files[0])); return s ? { indice: 0, scrittore: s } : null; }; }
+      let tuttiOk = true, ultimoSha = "", uno = 0;
+      for (;;) {
+        let scelta;
+        try { scelta = await prossimoFile(m); } catch (e) { scelta = null; }
+        if (!scelta) break;
+        const ind = scelta.indice, f = m.files[ind], scr = scelta.scrittore;
+        if (!f || !scr) break;
+        dc.send(JSON.stringify({ t: "via", indice: ind }));
+        const testa = await prossimo(dc);
+        if (testa.t === "no") { if (scr.annulla) await scr.annulla(); return { ok: false, perche: testa.perche }; }
+        if (testa.t !== "file" || testa.indice !== ind) { if (scr.annulla) await scr.annulla(); return { ok: false, perche: "risposta sconosciuta" }; }
+        const prefisso = deb64(testa.prefisso), sha = new Sha256();
+        opz.stato("Scarico " + f.nome + "…", "info");
+        for (let i = 0; i < f.totale; i++) {
+          const v = await prossimo(dc);
+          if (!(v instanceof Uint8Array)) { if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", v.t === "no" ? v.perche : "interrotto"); return { ok: false, perche: v.t === "no" ? v.perche : "interrotto" }; }
+          let pt;
+          try { pt = new Uint8Array(await cs.decrypt({ name: "AES-GCM", iv: nonce(prefisso, i), additionalData: adPezzo(L.id + "|" + ind, i, f.totale) }, k.enc, v)); }
+          catch (e) { if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", "manomesso"); dc.close(); return { ok: false, perche: "manomesso" }; }
+          sha.aggiungi(pt); await scr.scrivi(pt);
+          if (opz.avanzamento && (i % 16 === 0 || i === f.totale - 1)) opz.avanzamento(i + 1, f.totale, f, ind);
+        }
+        const fine = await prossimo(dc);
+        const h = sha.fine(), ok = fine.t === "fine" && h === String(f.sha256).toLowerCase();
+        if (ok) await scr.chiudi(); else if (scr.annulla) await scr.annulla();
+        dc.send(JSON.stringify({ t: "ricevuto", ok, sha: h }));
+        if (opz.esitoFile) opz.esitoFile(ind, ok, h, ok ? "" : "manomesso");
+        tuttiOk = tuttiOk && ok; ultimoSha = h; uno++;
       }
-      const fine = await prossimo(dc);
-      const h = sha.fine(), ok = fine.t === "fine" && h === String(m.sha256).toLowerCase();
-      if (ok) await scr.chiudi(); else if (scr.annulla) await scr.annulla();
-      dc.send(JSON.stringify({ t: "ricevuto", ok, sha: h }));
+      dc.send(JSON.stringify({ t: "basta" }));
       await attendi(300); dc.close(); pc.close();
-      return ok ? { ok: true, sha: h, manifesto: m } : { ok: false, perche: "manomesso", sha: h, atteso: m.sha256 };
+      if (!uno) return { ok: false, perche: "annullato" };
+      return tuttiOk ? { ok: true, sha: ultimoSha, manifesto: m } : { ok: false, perche: "manomesso", sha: ultimoSha };
     } catch (e) { try { pc.close(); } catch (x) {} return { ok: false, perche: e.message }; }
   }
 

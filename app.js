@@ -69,39 +69,72 @@
     if (!thule) { $("conThule").hidden = false; $("conThule").onclick = () => { location.href = "thule://ricevi" + link.slice(link.indexOf("#v1.")); }; }
     const parti = async () => {
       const nome = $("nome").value.trim();
-      if (!nome) { stato("errore", "Scrivi il tuo nome: chi manda decide se accettare."); $("nome").focus(); return; }
-      $("chiedi").disabled = true; $("nome").disabled = true; $("conThule").hidden = true; $("avanzamento").hidden = true;
-      let t0 = 0, b0 = 0, pezzo = 65536;
+      if (!nome) { stato("errore", "Scrivi il tuo nome: chi manda lo vede."); $("nome").focus(); return; }
+      $("chiedi").disabled = true; $("nome").disabled = true; $("conThule").hidden = true;
+      // la coda dei file da scaricare: «Scarica» (uno) o «Scarica tutti» (in una cartella) la riempiono; il protocollo la svuota un file alla volta
+      const coda = [], attese = []; let elenco = null, cartella = null, tutti = false;
+      const statoFile = (i, testo, classe) => { const r = $("elencoFile").children[i]; if (!r) return; const s = r.querySelector(".stato-file"); s.textContent = testo; s.className = "stato-file " + (classe || ""); };
+      const metti = async (i, perTutti) => {
+        try {
+          const f = elenco.files[i];
+          const scr = perTutti && cartella ? await scrittoreInCartella(cartella, f) : await apriScrittore(f);
+          coda.push({ indice: i, scrittore: scr }); statoFile(i, "in attesa", "tenue");
+          const r = $("elencoFile").children[i]; if (r) r.querySelector("button").disabled = true;
+          while (attese.length) attese.shift()(coda.shift());
+        } catch (e) { if (e && e.name !== "AbortError") stato("errore", "Salvataggio non disponibile: " + e.message); }
+      };
+      let t0 = 0;
       const esito = await C.Ricevente({
         link, nome,
-        stato: (t, tipo) => stato("attesa", tipo === "attesa" ? "Aspetto che chi manda accetti…" : t.startsWith("Scarico") ? t : "Mi collego…"),
-        manifesto: m => new Promise(ok => {
-          pezzo = m.pezzo || pezzo;
-          $("fileInArrivo").hidden = false; $("nomeFile").textContent = m.nome; $("nomeFile").title = m.nome; $("pesoFile").textContent = misura(m.misura);
-          $("shaAttesoRiga").hidden = false; $("shaAtteso").textContent = m.sha256;
-          stato("ok", "Accettato.");
-          const b = $("chiedi"); b.textContent = "Scegli dove salvarlo"; b.disabled = false;
-          b.onclick = async () => { b.disabled = true; try { ok(await apriScrittore(m)); b.hidden = true; $("avanzamento").hidden = false; t0 = Date.now(); } catch (e) { b.disabled = false; if (e && e.name !== "AbortError") stato("errore", "Salvataggio non disponibile: " + e.message); } };
+        stato: (t, tipo) => { if (tipo === "attesa") stato("attesa", "Aspetto che chi manda accetti…"); else if (!t.startsWith("Scarico")) stato("attesa", "Mi collego…"); },
+        elenco: m => {
+          elenco = m; $("chiedi").hidden = true;
+          const box = $("elencoFile"); box.hidden = false; box.textContent = "";
+          m.files.forEach((f, i) => {
+            const r = el("div", "file-riga"), b = el("button", "tasto piccolo", "Scarica"); b.type = "button";
+            r.append(el("span", "nome", f.nome), el("span", "num tenue", misura(f.misura)), el("span", "stato-file tenue", "pronto"), b);
+            r.title = f.nome + "\nSHA-256 " + f.sha256; b.onclick = () => metti(i, false); box.appendChild(r);
+          });
+          $("tutti").hidden = m.files.length < 2;
+          $("tutti").onclick = async () => {
+            if (window.showDirectoryPicker) { try { cartella = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { if (e && e.name === "AbortError") return; } }
+            tutti = true; $("tutti").disabled = true;
+            for (let i = 0; i < m.files.length; i++) if (!$("elencoFile").children[i].querySelector("button").disabled) await metti(i, true);
+          };
+          stato("ok", m.files.length > 1 ? "Accettato: scegli i file da scaricare." : "Accettato: scegli dove salvarlo.");
+        },
+        // il prossimo file da scaricare; quando la coda e' vuota e non si aspetta altro, si chiude
+        prossimoFile: () => new Promise(ok => {
+          if (coda.length) return ok(coda.shift());
+          const restano = elenco && Array.from($("elencoFile").children).some(r => !r.querySelector("button").disabled);
+          if (!restano) return ok(null);
+          attese.push(ok);
         }),
-        avanzamento: (fatti, tot, m) => {
-          const byte = Math.min(m.misura, fatti * pezzo), pc = fatti * 100 / tot, s = (Date.now() - t0) / 1000;
-          $("barraRicevi").style.width = pc.toFixed(1) + "%"; $("percentuale").textContent = Math.floor(pc) + " %";
-          if (s > 0.5) $("velocitaRicevi").textContent = velocita((byte - b0) / s);
-          stato("attesa", "Scarico…");
-        }
+        avanzamento: (fatti, tot, f, i) => {
+          if (fatti <= 16) t0 = Date.now();
+          const pc = fatti * 100 / tot, s = (Date.now() - t0) / 1000, byte = Math.min(f.misura, fatti * (elenco.pezzo || 65536));
+          statoFile(i, Math.floor(pc) + " %" + (s > 0.5 ? " · " + velocita(byte / s) : ""), "");
+          stato("attesa", "Scarico " + f.nome + "…");
+        },
+        esitoFile: (i, ok, sha, perche) => statoFile(i, ok ? "✓ finito" : "✕ " + (perche === "manomesso" ? "non coincide" : "errore"), ok ? "ok" : "errore")
       });
-      $("chiedi").hidden = true;
-      if (esito.ok) { stato("ok", "Ricevuto e verificato: l'impronta SHA-256 coincide."); return; }
+      if (esito.ok) { stato("ok", "Ricevuto e verificato: ogni impronta SHA-256 coincide."); return; }
       const riprova = { testo: "Riprova", fai: () => location.reload() };
       const errori = {
         rifiutato: ["Ha rifiutato la richiesta."], scaduto: ["Il link è scaduto · Chiedine uno nuovo."], revocato: ["Il link è stato revocato."],
-        esaurito: ["Il file è già stato scaricato il numero massimo di volte."], manomesso: ["Il file non coincide con l'impronta: l'ho scartato."],
+        esaurito: ["Il file è già stato scaricato il numero massimo di volte."], manomesso: ["Un file non coincide con l'impronta: l'ho scartato."],
         "non-raggiungibile": ["Il PC di chi manda non risponde: forse ha chiuso la pagina.", riprova], interrotto: ["Chi manda ha interrotto lo scaricamento.", riprova],
         segreto: ["Il link non è giusto."], annullato: ["Annullato.", riprova] };
       const e = errori[esito.perche] || ["Non riuscito: " + esito.perche, riprova];
       stato("errore", e[0], e[1]);
     };
     $("chiedi").addEventListener("click", function avvia() { $("chiedi").removeEventListener("click", avvia); parti(); });
+  }
+
+  // tutti i file in una cartella scelta una volta (Chromium); altrove ogni file si salva da se'
+  async function scrittoreInCartella(dir, f) {
+    const h = await dir.getFileHandle(f.nome.replace(/[\\/:*?"<>|]/g, "_"), { create: true }), w = await h.createWritable();
+    return { scrivi: u => w.write(u), chiudi: () => w.close(), annulla: () => w.abort() };
   }
 
   // dove scrivere il file ricevuto, senza tenerlo in memoria: 1) scrittura diretta su disco (Chromium), 2) il nostro service worker
@@ -127,16 +160,23 @@
   function manda() {
     $("manda").hidden = false;
     const durata = segmenti("durata"), massimo = segmenti("massimo");
-    let file = null, attiva = null;
-    const scegli = f => {
-      file = f; $("rilascio").hidden = !!f; $("scelto").hidden = !f; $("crea").disabled = !f;
-      if (f) { $("nomeScelto").textContent = f.name; $("nomeScelto").title = f.name; $("pesoScelto").textContent = misura(f.size); }
+    let files = [], attiva = null;
+    // «Chiedi prima di mandare»: spento di default (chi ha il link scarica subito); con scadenza «Mai» si accende da solo
+    $("durata").addEventListener("click", () => { if (durata() === 0) $("chiediPrima").checked = true; });
+    const disegnaScelti = () => {
+      const box = $("scelti"); box.textContent = "";
+      files.forEach((f, i) => {
+        const r = el("div", "file-riga"), x = el("button", "tasto piatto icona", null); x.type = "button"; x.title = "Togli"; x.innerHTML = svg("x"); x.querySelector("svg").setAttribute("width", "16");
+        x.onclick = () => { files.splice(i, 1); disegnaScelti(); };
+        r.append(el("span", "nome", f.name), el("span", "num tenue", misura(f.size)), el("span", ""), x); r.title = f.name; box.appendChild(r);
+      });
+      $("rilascio").hidden = files.length > 0; $("scelti").hidden = !files.length; $("aggiungi").hidden = !files.length; $("crea").disabled = !files.length;
     };
-    $("file").addEventListener("change", e => scegli(e.target.files[0] || null));
-    $("togli").addEventListener("click", () => { $("file").value = ""; scegli(null); });
+    const aggiungi = lista => { for (const f of lista) if (!files.some(g => g.name === f.name && g.size === f.size)) files.push(f); disegnaScelti(); };
+    $("file").addEventListener("change", e => { aggiungi(Array.from(e.target.files)); e.target.value = ""; });
     document.addEventListener("dragover", e => { e.preventDefault(); if (!attiva) document.body.classList.add("trascina"); });
     document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("trascina"); });
-    document.addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("trascina"); if (!attiva && e.dataTransfer.files[0]) scegli(e.dataTransfer.files[0]); });
+    document.addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("trascina"); if (!attiva && e.dataTransfer.files.length) aggiungi(Array.from(e.dataTransfer.files)); });
     // un link ricevuto, incollato qui (dentro Thule non c'e' la barra degli indirizzi): si apre in modo ricevi
     $("apriLink").addEventListener("click", () => {
       const t = $("linkIncollato").value.trim(), i = t.indexOf("#v1.");
@@ -146,25 +186,34 @@
     const registro = t => { $("registro").prepend(el("li", "", ora() + "  " + t)); };
 
     $("crea").addEventListener("click", async () => {
-      if (!file || attiva) return;
-      $("crea").disabled = true; $("togli").disabled = true; $("durata").classList.add("fermo"); $("massimo").classList.add("fermo");
+      if (!files.length || attiva) return;
+      $("crea").disabled = true; $("durata").classList.add("fermo"); $("massimo").classList.add("fermo"); $("chiediPrima").disabled = true; $("aggiungi").hidden = true;
+      $("scelti").querySelectorAll("button").forEach(b => { b.disabled = true; });
       let inCorso = 0;     // scaricamenti partiti e non finiti: chiudere la pagina li interromperebbe
-      // «Mai»: va bene perché ogni scaricamento chiede comunque Accetta, e la revoca resta sempre
+      const chiedere = $("chiediPrima").checked;
+      // «Mai»: va bene perché si puo' far chiedere ogni volta (si accende da solo), e la revoca resta sempre
       const st = { scade: durata() > 0 ? Date.now() + durata() * 1000 : Infinity, max: massimo(), scaricati: 0, revocata: false };
-      const sha = new C.Sha256(), P = 8 * 1048576;
-      for (let a = 0; a < file.size; a += P) { sha.aggiungi(new Uint8Array(await file.slice(a, a + P).arrayBuffer())); $("crea").textContent = "Impronta " + Math.round(a * 100 / file.size) + " %"; }
-      const h = sha.fine(), id = C.b64(C.casuale(16)), segreto = C.b64(C.casuale(32));
+      const totale = files.reduce((s, f) => s + f.size, 0), P = 8 * 1048576; let fatto = 0;
+      const elenco = [];
+      for (const f of files) {
+        const sha = new C.Sha256();
+        for (let a = 0; a < f.size; a += P) { sha.aggiungi(new Uint8Array(await f.slice(a, a + P).arrayBuffer())); fatto += Math.min(P, f.size - a); $("crea").textContent = "Impronte " + Math.round(fatto * 100 / Math.max(1, totale)) + " %"; }
+        elenco.push({ nome: f.name, misura: f.size, sha256: sha.fine(), leggi: async (a, b) => new Uint8Array(await f.slice(a, b).arrayBuffer()) });
+      }
+      const id = C.b64(C.casuale(16)), segreto = C.b64(C.casuale(32));
       // il link porta sempre alla pagina pubblica: dentro Thule la pagina gira su https://thule.condividi/, che esiste solo li'
       const link = C.faiLink(location.origin === "https://thule.condividi" ? "https://dakrigh.github.io/thulefiles/" : location.origin + location.pathname, id, segreto);
       $("prepara").hidden = true; $("incolla").hidden = true; $("condivisione").hidden = false; $("pannello").hidden = false;
-      $("link").value = link; $("shaManda").textContent = h.slice(0, 16) + "…" + h.slice(-16); $("shaManda").title = h + " · clic: copia";
+      $("link").value = link;
+      $("riassuntoFile").textContent = (elenco.length === 1 ? elenco[0].nome : elenco.length + " file") + " · " + misura(totale) + (chiedere ? " · chiedi prima di mandare" : " · chi ha il link scarica subito");
+      $("riassuntoFile").title = elenco.map(f => f.nome + "  SHA-256 " + f.sha256).join("\n");
       // il link e' pronto e negli appunti: dal browser (se lo permette) e, dentro Thule, anche da Thule (che lo tiene solo in memoria)
       try { await navigator.clipboard.writeText(link); } catch (e) {}
       avvisaThule("link", { link });
-      registro("condiviso " + file.name + " (" + misura(file.size) + ")");
+      registro("condivisi " + elenco.map(f => f.nome).join(", ") + " (" + misura(totale) + ")");
       const lampo = () => { $("copiaTesto").textContent = "✓ Copiato"; setTimeout(() => { $("copiaTesto").textContent = "Copia"; }, 700); };
       $("copia").onclick = async () => { try { await navigator.clipboard.writeText(link); } catch (e) {} avvisaThule("link", { link }); lampo(); };
-      $("shaManda").onclick = async () => { try { await navigator.clipboard.writeText(h); } catch (e) {} };
+      const file = { size: totale };      // per il pannello: la misura di riferimento di una persona e' quella del file in corso
 
       const valida = () => st.revocata ? "revocato" : Date.now() > st.scade ? "scaduto" : (st.max > 0 && st.scaricati >= st.max) ? "esaurito" : null;
       const persone = new Map();
@@ -193,8 +242,9 @@
         } else if (p.stato === "attesa") {
           const no = el("button", "tasto piccolo", "Rifiuta"), si = el("button", "tasto principale piccolo", "Accetta"); no.type = si.type = "button";
           no.onclick = () => p.decidi && p.decidi(false); si.onclick = () => p.decidi && p.decidi(true); destra.append(no, si);
-        } else if (p.stato === "scaricato") { const ok = el("span", "ok piccolo", "✓ scaricato"); destra.appendChild(ok); }
+        } else if (p.stato === "scaricato") { const ok = el("span", "ok piccolo", "✓ " + (elenco.length > 1 ? (p.fileFatti || 0) + " file" : "scaricato")); destra.appendChild(ok); }
         else destra.appendChild(el("span", "tenue piccolo", { rifiutato: "rifiutato", interrotto: "interrotto", errore: "non riuscito" }[p.stato] || ""));
+        if (p.fileOra && (p.stato === "scarica" || p.stato === "accettato")) r.appendChild(el("div", "file-ora", p.fileOra + (elenco.length > 1 ? " · " + (p.fileFatti || 0) + "/" + elenco.length + " file" : "")));
         r.append(sopra, destra, sotto);
         return r;
       }
@@ -216,11 +266,11 @@
       setInterval(() => { aggiornaStato(); aggiornaRighe(); }, 1000);
       aggiornaStato();
       try {
+        const accetta = d => { const p = persona(d); st.scaricati++; p.stato = "accettato"; registro("scarica «" + d.nome + "» (" + ipCorto(d.ip) + ")"); aggiornaStato(); disegna(); return Promise.resolve(true); };
         attiva = await C.Mittente({
-          id, segreto, nome: file.name, misura: file.size, sha256: h,
-          leggi: async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer()),
-          valida,
-          chiedi: d => new Promise(ok => {
+          id, segreto, files: elenco, valida,
+          // «Chiedi prima di mandare»: acceso, ogni richiesta aspetta Accetta/Rifiuta; spento, chi ha il link scarica subito (dentro scadenza e massimo)
+          chiedi: !chiedere ? null : d => new Promise(ok => {
             Paesi.carica();
             const p = persona(d); p.stato = "attesa";
             p.decidi = v => { if (p.stato !== "attesa") return; clearTimeout(p.timer); p.decidi = null;
@@ -228,15 +278,21 @@
               registro((v ? "accettata" : "rifiutata") + " la richiesta di «" + d.nome + "» (" + ipCorto(d.ip) + ")"); aggiornaStato(); disegna(); ok(v); };
             p.timer = setTimeout(() => p.decidi && p.decidi(false), 5 * 60 * 1000);
             disegna();
-            avvisaThule("richiesta", { nome: d.nome, ip: ipCorto(d.ip), file: file.name });
+            avvisaThule("richiesta", { nome: d.nome, ip: ipCorto(d.ip), file: elenco.length === 1 ? elenco[0].nome : elenco.length + " file" });
           }),
+          accetta,
           evento: (tipo, d) => {
             const p = d.req ? persone.get(d.req) : null;
-            if (tipo === "inizio") { inCorso++; if (p) { p.stato = "scarica"; p.byte = 0; p.misura = d.misura; } }
+            if (tipo === "inizio") { inCorso++; if (p) { p.stato = "scarica"; p.byte = 0; p.misura = d.misura; p.fileOra = d.file; p.tInizio = 0; } }
             else if (tipo === "avanzamento" && p) { const t = Date.now(); if (!p.tInizio) p.tInizio = t; else p.velocita = d.byte * 1000 / Math.max(1, t - p.tInizio); p.byte = d.byte; }   // media dall'inizio: all'avvio si riempie solo il buffer
-            else if (tipo === "finito") { if (inCorso > 0) inCorso--; if (p) p.stato = d.ok ? "scaricato" : "errore"; if (!d.ok && st.scaricati > 0) st.scaricati--; registro((d.ok ? "scaricato e verificato da «" : "scaricamento non verificato da «") + d.nome + "»"); avvisaThule("finito", { nome: d.nome, ok: d.ok }); }
+            else if (tipo === "finito") { if (inCorso > 0) inCorso--; if (p) { p.fileFatti = (p.fileFatti || 0) + (d.ok ? 1 : 0); p.fileKo = (p.fileKo || 0) + (d.ok ? 0 : 1); p.stato = "accettato"; } registro((d.ok ? "«" + d.file + "» scaricato e verificato da «" : "«" + d.file + "» NON verificato da «") + d.nome + "»"); }
+            else if (tipo === "chiuso" && p) {
+              const ok = (p.fileFatti || 0) > 0 && !p.fileKo; p.stato = ok ? "scaricato" : "errore";
+              if (!ok && st.scaricati > 0) st.scaricati--;
+              avvisaThule(ok ? "finito" : "errore", { nome: d.nome, ok, file: (p.fileFatti || 0) + " file" });
+            }
             // uno scaricamento non finito (interrotto o fallito) non conta: il posto torna libero
-            else if (tipo === "errore") { if (p && (p.stato === "scarica" || p.stato === "accettato")) { if (p.stato === "scarica" && inCorso > 0) inCorso--; p.stato = p.interrotto ? "interrotto" : "errore"; if (st.scaricati > 0) st.scaricati--; } registro(p && p.interrotto ? "interrotto lo scaricamento di «" + p.nome + "»" : "errore: " + d.testo); }
+            else if (tipo === "errore") { if (p && (p.stato === "scarica" || p.stato === "accettato")) { if (p.stato === "scarica" && inCorso > 0) inCorso--; p.stato = p.interrotto ? "interrotto" : "errore"; if (st.scaricati > 0) st.scaricati--; if (!p.interrotto) avvisaThule("errore", { nome: p.nome, ok: false }); } registro(p && p.interrotto ? "interrotto lo scaricamento di «" + p.nome + "»" : "errore: " + d.testo); }
             else if (tipo === "negata") { if (p && p.stato === "attesa") p.stato = "rifiutato"; registro("negata a «" + d.nome + "»: " + d.perche); }
             if (tipo !== "avanzamento") aggiornaStato();
             disegna();

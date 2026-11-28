@@ -117,3 +117,18 @@ footer { color: var(--tenue); font-size: 12px; display: flex; flex-direction: co
 .persona .tasto:not(.principale):hover { background: color-mix(in srgb, var(--sup3), #fff 9%); }
 .stato .segno svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .persona .sotto span { color: var(--tenue); }
+/* piu' file per link, stati per file (28/11) */
+#scelti, #elencoFile { display: flex; flex-direction: column; gap: 6px; }
+.file-riga { min-height: 36px; display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 10px; padding: 4px 4px 4px 10px; background: var(--sup2); border-radius: var(--r-tasto); }
+.file-riga .nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--grassetto); }
+.file-riga .stato-file { font-size: 12px; min-width: 64px; text-align: right; }
+.stato-file.ok { color: var(--verde); } .stato-file.errore { color: var(--rosso); }
+.file-riga .tasto { background: var(--sup3); }
+.aggiungi { cursor: pointer; font-size: 12.5px; align-self: flex-start; }
+.opzione .interruttore { justify-self: end; }
+.persona .file-ora { font-size: 12px; color: var(--tenue); grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) {
+  .file-riga { grid-template-columns: 1fr auto; }
+  .file-riga .stato-file { text-align: left; grid-column: 1; }
+  .file-riga .tasto { grid-column: 2; grid-row: 1 / span 2; }
+}
