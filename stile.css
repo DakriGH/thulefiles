@@ -460,3 +460,59 @@ html.in-thule .segmenti.modi { margin-left: 0; }
   .incolla .tasto.grande { justify-content: center; }
 }
 @media (max-width: 480px) { .dt-link .tasto.copia { flex: none; height: 40px; } .dt-link .campo { flex: none; } }
+
+/* ── Sicurezza discreta e tasti in fondo al link nuovo ── */
+.protezione summary { font-size: 12px; }
+.protezione summary .dettagli { margin-left: auto; font-weight: var(--grassetto); color: var(--id-ink); }
+.protezione summary:hover .dettagli { color: var(--id-chiaro); }
+.protezione ul { list-style: none; margin: 4px 0 6px 22px; padding: 0; display: grid; gap: 3px; font-size: 12px; }
+.protezione li { color: var(--tenue); line-height: 1.5; padding-left: 0; }
+.protezione li::before { display: none; }
+.prepara .fondo { margin-top: 2px; padding-top: 12px; border-top: 1px solid var(--bordo); gap: 8px; align-items: center; }
+.prepara .fondo .tasto.grande { min-width: 132px; justify-content: center; }
+.prepara .fondo #crea { min-width: 156px; }
+@media (max-width: 480px) {
+  .prepara .fondo { flex-direction: column-reverse; align-items: stretch; }
+  .prepara .fondo .tasto.grande { width: 100%; flex: none; }
+}
+
+/* ── calma ──
+   Niente entrate, rimbalzi, scorrimenti, pulsazioni o pacchetti che corrono; niente che si sposti o cambi misura.
+   Restano: cambi di colore e trasparenza brevi (120 ms) su hover e apertura, la barra di avanzamento, la rotellina d'attesa. */
+.entra, .in-cascata, .voce-link.nuova, .persona.nuova, .persona.in-attesa, .salta, .lampo, .pop, .scuoti, .cambia,
+.stato-pillola.cambia, .presenza.cambia, .tasto.copia.copiato .ico, dialog[open], .velo-rilascio, .vista.da-destra, .vista.da-sinistra,
+.avanzate[open] .impostazioni, .protezione[open] ul, .velo-rilascio .ico, body.trascina .rilascio .ico { animation: none !important; }
+.presenza .pallino, .presenza .pallino::after, .stato-pillola .pallino, .stato-pillola .pallino::after, .vl-mini .pallino { animation: none !important; }
+.flusso { display: none !important; }
+.persona.in-attesa { box-shadow: inset 3px 0 0 var(--ambra); }
+.vl-barra.attiva > div { animation: none !important; background: var(--id); }
+main { transition: none !important; }
+.segmenti > .pillola, .schede > .pillola, .evidenza, .interruttore::after { transition: none !important; }
+.tasto, .voce-link, .file-riga, .persona, select.scelta, .riga-aggiungi, .rilascio, .notifica, .registro summary::before, .protezione summary::after, .avanzate summary::after, .avanzate summary .ico {
+  transition-property: color, background-color, border-color, box-shadow, opacity !important; transition-duration: 120ms !important; }
+.voce-link:hover, .voce-link:active, .riga-link:active, .tasto:active, .tasto:hover .ico, .tasto:active .ico, .rilascio:hover .ico,
+.schede > button[aria-selected="true"] .ico, .casella:checked, .avanzate[open] summary .ico { transform: none !important; }
+.rilascio { background-image: none; }
+.notifica { transform: translateX(-50%) !important; }
+.registro[open] summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .barra.attiva > div::after, .giro { animation: none !important; }
+}
+.tasto.installa { flex: none; }
+.tasto.installa img { flex: none; }
+@media (max-width: 480px) { .testata .tasto.installa { margin-left: auto; } }
+.testata { position: relative; }
+.aiuto-installa { position: absolute; z-index: 40; right: 0; top: calc(100% + 6px); max-width: 300px; }
+.aiuto-installa::before { content: ""; position: absolute; top: -5px; right: 22px; width: 10px; height: 10px; background: var(--sup3); transform: rotate(45deg); }
+
+/* ── zone con un colore: Invia verde aurora, Ricevi indaco; il colore cambia sfumando (260 ms, solo colore, niente movimento) ── */
+@property --id { syntax: "<color>"; inherits: true; initial-value: #34d399; }
+@property --id-chiaro { syntax: "<color>"; inherits: true; initial-value: #6de3b0; }
+@property --id-ink { syntax: "<color>"; inherits: true; initial-value: #96d4b6; }
+@property --id-tenue { syntax: "<color>"; inherits: true; initial-value: #082e1f; }
+html { transition: --id 260ms var(--curva), --id-chiaro 260ms var(--curva), --id-ink 260ms var(--curva), --id-tenue 260ms var(--curva); }
+html.modo-ricevi { --id: #7b83ff; --id-chiaro: #a0a6ff; --id-ink: #b9bdff; --id-tenue: #1c1d45; }
+/* le schede del link sono navigazione: pillola neutra, il pieno resta a Copia link */
+.schede > .pillola { background: var(--sup3); box-shadow: var(--filo-luce); }
+.schede > button[aria-selected="true"] { color: var(--testo); }

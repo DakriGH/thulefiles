@@ -10,15 +10,15 @@
 <meta name="theme-color" content="#34d399">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ThuleFiles">
-<meta property="og:title" content="ThuleFiles · file da un PC all'altro">
-<meta property="og:description" content="Apri il link nel browser e scarica. I file arrivano direttamente dal PC di chi li manda, cifrati. Nessun server, nessun account.">
+<meta property="og:title" content="ThuleFiles">
+<meta property="og:description" content="File condiviso da PC a PC, cifrato">
 <meta property="og:url" content="https://dakrigh.github.io/thulefiles/">
-<meta property="og:image" content="https://dakrigh.github.io/thulefiles/anteprima.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ThuleFiles: file da un PC all'altro. Cifrato, nessun server, nessun account.">
+<meta property="og:image" content="https://dakrigh.github.io/thulefiles/anteprima-256.png">
+<meta property="og:image:width" content="256">
+<meta property="og:image:height" content="256">
+<meta property="og:image:alt" content="ThuleFiles">
 <meta property="og:locale" content="it_IT">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="icona.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icona-192.png">
@@ -35,7 +35,7 @@
       <button type="button" role="tab" data-v="invia" aria-pressed="true"><span class="ico ico-16" data-ico="file-export"></span><span data-en="Send">Invia</span><span class="badge" id="badgeInvia" hidden>0</span></button>
       <button type="button" role="tab" data-v="ricevi" aria-pressed="false"><span class="ico ico-16" data-ico="download"></span><span data-en="Receive">Ricevi</span></button>
     </div>
-    <button class="tasto piatto icona installa" id="installa" type="button" hidden title="Installa app" data-en-title="Install app" aria-label="Installa app" data-en-aria="Install app"><span class="ico ico-18" data-ico="download"></span></button>
+    <button class="tasto installa" id="installa" type="button" hidden title="Installa ThuleFiles come app" data-en-title="Install ThuleFiles as an app"><img src="icona.svg" alt="" width="18" height="18"><span data-en="Install app">Installa app</span></button>
   </header>
 
   <!-- INVIARE: a sinistra i link, a destra il link scelto (o un link nuovo da preparare) -->
@@ -72,7 +72,7 @@
             <label class="controllo"><span data-en="Max downloads">Download massimi</span><select class="campo scelta" id="massimo"><option value="1">1</option><option value="5" selected>5</option><option value="20">20</option><option value="0" data-en="Unlimited">Illimitati</option></select></label>
             <label class="controllo interr"><input class="interruttore" type="checkbox" id="chiediPrima"><span data-en="Ask before sending">Chiedi prima di mandare</span></label>
           </div></details>
-          <div class="fondo"><button class="tasto" id="annullaNuovo" type="button" hidden data-en="Cancel">Annulla</button><button class="tasto principale grande" id="crea" type="button" disabled><span class="ico ico-18" data-ico="copy"></span><span id="creaTesto" data-en="Create link">Crea link</span></button></div>
+          <div class="fondo"><button class="tasto grande" id="annullaNuovo" type="button" hidden data-en="Cancel">Annulla</button><button class="tasto principale grande" id="crea" type="button" disabled><span class="ico ico-18" data-ico="copy"></span><span id="creaTesto" data-en="Create link">Crea link</span></button></div>
         </div>
 
         <!-- il link scelto -->
@@ -135,7 +135,7 @@
 
     <div class="riquadro ricevi" id="ricevi" hidden>
       <div class="presenza cerca" id="presenza" role="status" aria-live="polite"><span class="pallino"></span><div class="pr-testi"><div id="presenzaTesto" class="forte"></div><div class="piccolo tenue" id="presenzaSotto" hidden></div></div></div>
-      <div class="linea" id="rigaNome"><input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="Nome visibile al mittente" data-en-placeholder="Name shown to the sender" aria-label="Il tuo nome" data-en-aria="Your name"><button class="tasto piatto" id="conThule" type="button" hidden data-en="Open in Thule">Apri con Thule</button><button class="tasto principale grande" id="chiedi" type="button"><span class="ico ico-18" data-ico="download"></span><span data-en="Receive">Ricevi</span></button></div>
+      <div class="linea" id="rigaNome"><input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="Nome (facoltativo)" data-en-placeholder="Name (optional)" aria-label="Il tuo nome" data-en-aria="Your name"><button class="tasto piatto" id="conThule" type="button" hidden data-en="Open in Thule">Apri con Thule</button><button class="tasto principale grande" id="chiedi" type="button"><span class="ico ico-18" data-ico="download"></span><span data-en="Receive">Ricevi</span></button></div>
       <div class="stato" id="stato" hidden><span class="segno" id="statoSegno"></span><span id="statoTesto"></span><button class="tasto piccolo" id="statoGesto" type="button" hidden></button></div>
       <div class="elenco-testa" id="testaElenco" hidden><span class="titolo-col" data-en="Files">File <span class="num conto" id="contoFile">0</span></span><span class="tenue num-misura" id="misuraFile"></span><button class="tasto principale" id="tutti" type="button" hidden><span class="ico ico-18" data-ico="download"></span><span data-en="Download all">Scarica tutto</span></button></div>
       <div class="flusso" id="flussoRicevi" hidden aria-hidden="true"><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span><span data-en="Sender">Mittente</span></span><span class="pista"><i></i><i></i><i></i><i></i></span><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span><span data-en="You">Tu</span></span></div>
@@ -145,17 +145,14 @@
   </section>
 
   <details class="protezione">
-    <summary><span class="ico ico-16" data-ico="lock"></span><span data-en="Encrypted PC to PC, no server">Cifrato da PC a PC, nessun server</span><span class="ink" data-en="Security">Sicurezza</span></summary>
+    <summary><span class="ico ico-16" data-ico="lock"></span><span data-en="Encrypted PC to PC · the link stays private">Cifrato da PC a PC · il link resta privato</span><span class="dettagli" data-en="Details">Dettagli</span></summary>
     <ul>
-      <li><b data-en="No server keeps the files.">Nessun server conserva i file.</b><span data-en=" They travel straight from the sender's PC to the recipient's."> Passano direttamente dal PC del mittente a quello del destinatario.</span></li>
-      <li><b data-en="Double encryption.">Doppia cifratura.</b><span data-en=" The channel (DTLS) and every block of the file (AES-256-GCM). Without the full link the data can't be read."> Il canale (DTLS) e ogni blocco del file (AES-256-GCM). Senza il link completo i dati non sono leggibili.</span></li>
-      <li><b data-en="The key is in the link, after the #.">La chiave è nel link, dopo il #.</b><span data-en=" Browsers never send that part to any server, not even to this site."> Il browser non invia mai quella parte ad alcun server, nemmeno a questo sito.</span></li>
-      <li><b data-en="Verified integrity.">Integrità verificata.</b><span data-en=" Every file has a SHA-256 fingerprint: if a single byte differs, the file is discarded."> Ogni file ha un'impronta SHA-256: se un solo byte non corrisponde, il file viene scartato.</span></li>
-      <li><b data-en="Encrypted signalling.">Segnalazione cifrata.</b><span data-en=" Two public brokers (HiveMQ and Mosquitto) put the two PCs in touch: they only see encrypted messages, never names or contents."> Per mettere in contatto i due PC si usano due broker pubblici (HiveMQ e Mosquitto): vedono solo messaggi cifrati, mai nomi o contenuti.</span></li>
-      <li><b data-en="Sender control.">Controllo del mittente.</b><span data-en=" Expiry, maximum downloads, approval of every request, revoke at any time."> Scadenza, numero massimo di download, conferma di ogni richiesta, revoca in qualsiasi momento.</span></li>
-      <li><b data-en="Local memory.">Memoria locale.</b><span data-en=" Active links are saved only on this device (key and file reference, never copies), so they resume after a restart. Revoked or expired, they are deleted."> I link attivi restano salvati solo su questo dispositivo (chiave e riferimento ai file, mai copie), così riprendono dopo un riavvio. Revocati o scaduti, vengono eliminati.</span></li>
-      <li><b data-en="Good to know.">Da sapere.</b><span data-en=" As in a video call, sender and recipient see each other's IP address."> Come in una videochiamata, mittente e destinatario vedono l'indirizzo IP l'uno dell'altro.</span></li>
-      <li><b data-en="Open source.">Codice aperto.</b> <a href="https://github.com/DakriGH/thulefiles" rel="noopener noreferrer">github.com/DakriGH/thulefiles</a></li>
+      <li data-en="No server keeps the files: they go straight from one PC to the other.">Nessun server conserva i file: passano diretti da un PC all&#39;altro.</li>
+      <li data-en="Double encryption (DTLS and AES-256-GCM) and a SHA-256 check on every file.">Doppia cifratura (DTLS e AES-256-GCM) e impronta SHA-256 per ogni file.</li>
+      <li data-en="The key is in the link, after the #: no server sees it.">La chiave è nel link, dopo il #: nessun server la vede.</li>
+      <li data-en="Two public brokers connect the PCs and only see encrypted messages.">Due broker pubblici mettono in contatto i PC e vedono solo messaggi cifrati.</li>
+      <li data-en="As in a video call, the two PCs see each other&#39;s IP.">Come in una videochiamata, i due PC vedono l&#39;IP l&#39;uno dell&#39;altro.</li>
+      <li><span data-en="Open source:">Codice aperto:</span> <a href="https://github.com/DakriGH/thulefiles" rel="noopener noreferrer">github.com/DakriGH/thulefiles</a></li>
     </ul>
   </details>
 

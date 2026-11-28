@@ -124,7 +124,7 @@
   // ---------------- Invia | Ricevi: la pillola scorre, la zona cambia
   let modo = "invia";
   function scegliModo(v) {
-    modo = v;
+    modo = v; document.documentElement.classList.toggle("modo-ricevi", v === "ricevi");
     const s = $("modi"), voci = Array.from(s.querySelectorAll("button"));
     voci.forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
     s.style.setProperty("--n", 2); s.style.setProperty("--i", v === "invia" ? 0 : 1);
@@ -182,8 +182,7 @@
     const quandoAcceso = () => acceso && !linkNo ? Promise.resolve() : new Promise(r => aspettaAcceso.push(r));
 
     const parti = async () => {
-      const nome = $("nome").value.trim();
-      if (!nome) { stato("errore", T("Inserisci il tuo nome.", "Enter your name.")); $("nome").focus(); $("chiedi").addEventListener("click", parti, { once: true }); return; }
+      const nome = $("nome").value.trim() || T("Anonimo", "Anonymous");      // facoltativo
       avviato = true;
       $("rigaNome").hidden = true; $("conThule").hidden = true;
       const sessione = C.b64(C.casuale(12));      // la stessa pagina che si ricollega non conta come un altro scaricamento
@@ -392,9 +391,12 @@
   };
   // Copia link: il gesto principale. Lampo verde, la spunta e «Copiato» per un attimo
   let copiaTimer = null;
-  async function copia(link) {
-    let ok = true; try { await navigator.clipboard.writeText(link); } catch (e) { ok = false; }
-    avvisaThule("link", { link });
+  // si copia un testo pronto da incollare in chat: «📦 nome (misura) — link» (il nome non va nel link: resta cifrato dopo il #)
+  const testoPronto = L => "📦 " + nomeLink(L.elenco) + " (" + misura(L.elenco.reduce((s, f) => s + f.misura, 0)) + ") — " + L.c.link;
+  async function copia(L) {
+    const link = L.c.link, testo = testoPronto(L);
+    let ok = true; try { await navigator.clipboard.writeText(testo); } catch (e) { ok = false; }
+    avvisaThule("link", { link, testo });
     const b = $("dtCopia");
     if (!ok && !thule) { $("dtLink").focus(); $("dtLink").select(); notifica(T("Copia non permessa: premi Ctrl+C.", "Copy not allowed: press Ctrl+C.")); return; }
     b.classList.add("copiato"); b.querySelector(".ico").innerHTML = svg("check"); testoDi(b, T("Copiato", "Copied")); lampo(b);
@@ -513,8 +515,7 @@
       const c = { id, segreto, link, creata: Date.now(), durata: durata(), scade: durata() > 0 ? Date.now() + durata() * 1000 : Infinity, max: massimo(), scaricati: 0, revocata: false, chiedere, sessioni: [],
         files: voci.map(v => ({ nome: v.nome, misura: v.misura, sha256: v.sha256, ultima: v.ultima, maniglia: v.maniglia, anteprima: v.anteprima })) };
       files = [];
-      avviaCondivisione(c, voci.map(v => Object.assign({}, v, { leggi: async (a, b) => new Uint8Array(await v.file.slice(a, b).arrayBuffer()) })), false);
-      copia(link);      // il link e' gia' negli appunti: il tasto lo dice
+      copia(avviaCondivisione(c, voci.map(v => Object.assign({}, v, { leggi: async (a, b) => new Uint8Array(await v.file.slice(a, b).arrayBuffer()) })), false));      // il link e' gia' negli appunti: il tasto lo dice
     });
 
     // il dettaglio del link: schede, comandi, impostazioni (uno solo, mostra il link scelto)
@@ -585,8 +586,8 @@
       scegliScheda(L, v[i]); schede.querySelector('[data-v="' + v[i] + '"]').focus();
     });
     if (window.ResizeObserver) new ResizeObserver(() => mettiPillola()).observe(schede);
-    $("dtCopia").onclick = () => { const L = Links.get(sel); if (L) copia(L.c.link); };
-    $("dtLink").addEventListener("click", () => { const L = Links.get(sel); $("dtLink").select(); if (L && !chiusa(L.c)) copia(L.c.link); });
+    $("dtCopia").onclick = () => { const L = Links.get(sel); if (L) copia(L); };
+    $("dtLink").addEventListener("click", () => { const L = Links.get(sel); $("dtLink").select(); if (L && !chiusa(L.c)) copia(L); });
     // revoca: conferma col pieno rosso; chi sta scaricando si ferma subito
     $("dtRevoca").onclick = () => {
       const L = Links.get(sel); if (!L) return; const d = $("conferma");
@@ -716,8 +717,7 @@
       L.elenco = L.elenco.filter(f => !chiavi.includes(chiave(f))); L.c.files = L.c.files.filter(g => !chiavi.includes(chiave(g)));
       chiavi.forEach(k => L.scelti.delete(k)); L.salva(); L.annota(T("spostati in un nuovo link: ", "moved to a new link: ") + voci.map(f => "«" + f.nome + "»").join(", ")); aggiornaLink(L);
     } else L.scelti.clear();
-    avviaCondivisione(c2, voci.map(v => Object.assign({}, v)), false);
-    copia(link);
+    copia(avviaCondivisione(c2, voci.map(v => Object.assign({}, v)), false));
   }
   // altri file nello stesso link (stesso indirizzo): impronta, miniatura, poi in elenco
   async function aggiungiAlLink(L, presi) {
@@ -908,10 +908,27 @@
 
   if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
   // «Installa come app» (Chrome, Edge): un collegamento con la sua icona, in una finestra sua; dentro Thule non serve
+  // visibile nel browser, nascosto se gia' installata o dentro Thule. Chromium: la finestra di installazione; Safari e Firefox: come fare
   let installa = null;
-  window.addEventListener("beforeinstallprompt", e => { if (thule) return; e.preventDefault(); installa = e; $("installa").hidden = false; });
-  $("installa").addEventListener("click", async () => { if (!installa) return; installa.prompt(); try { await installa.userChoice; } catch (e) {} installa = null; $("installa").hidden = true; });
-  window.addEventListener("appinstalled", () => { $("installa").hidden = true; });
+  // il suggerimento sta in un fumetto sotto il tasto, allineato a destra; si chiude col clic fuori o dopo 8 s
+  const mostraAiuto = testo => {
+    let f = $("aiutoInstalla");
+    if (!f) { f = el("div", "fumetto aiuto-installa"); f.id = "aiutoInstalla"; f.setAttribute("role", "status"); document.querySelector(".testata").appendChild(f); }
+    f.textContent = testo; f.hidden = false; clearTimeout(f._t); f._t = setTimeout(() => { f.hidden = true; }, 8000);
+    setTimeout(() => document.addEventListener("click", function via(e) { if (!e.target.closest("#installa")) { f.hidden = true; document.removeEventListener("click", via); } }), 0);
+  };
+  const installata = () => thule || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: window-controls-overlay)").matches || navigator.standalone === true;
+  $("installa").hidden = installata();
+  window.addEventListener("beforeinstallprompt", e => { if (thule) return; e.preventDefault(); installa = e; $("installa").hidden = installata(); });
+  $("installa").addEventListener("click", async () => {
+    if (installa) { installa.prompt(); try { await installa.userChoice; } catch (e) {} installa = null; return; }
+    const ua = navigator.userAgent, ios = /iPhone|iPad/.test(ua), safari = /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua), firefox = /Firefox\//.test(ua);
+    mostraAiuto(ios ? T("Condividi › Aggiungi alla schermata Home", "Share › Add to Home Screen")
+      : safari ? T("Menu File › Aggiungi al Dock", "File menu › Add to Dock")
+      : firefox ? T("Firefox non installa le app web: apri la pagina in Chrome o Edge", "Firefox does not install web apps: open the page in Chrome or Edge")
+      : T("Menu del browser › Installa ThuleFiles", "Browser menu › Install ThuleFiles"));
+  });
+  window.addEventListener("appinstalled", () => { $("installa").hidden = true; notifica(T("ThuleFiles installata", "ThuleFiles installed")); });
   // dentro Thule: «Apri con Thule» (thule://ricevi) arriva come messaggio dal ponte, gia' controllato da Thule; qui si ricontrolla.
   // Si passa a Ricevi; i link che si stanno mandando continuano nella zona Invia
   if (thule) thule.addEventListener("message", ev => {
