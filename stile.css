@@ -619,3 +619,34 @@ body.con-visore { overflow: hidden; }
 
 /* ── coerenza in Ricevi: gli stati positivi prendono il colore della modalità (errori rosso, attese ambra restano) ── */
 html[data-app="thule"].modo-ricevi { --verde: var(--accento); }
+
+/* ── 2.0.25: Ricevi a più canali, chat ── */
+#gestioneRicevi { align-items: start; }
+#vociRicevi .voce-link.scelta { background: var(--id-tenue); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--id) 22%, transparent); }
+.lista-ricevi { display: flex; flex-direction: column; gap: 10px; }
+.chat { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--bordo); padding-top: 10px; }
+.chat-lista { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.chat-lista:empty { display: none; }
+.msg { align-self: flex-start; max-width: 80%; padding: 6px 10px; border-radius: var(--r-binario); background: var(--sup2); }
+.msg.mio { align-self: flex-end; background: var(--id-tenue); }
+.msg-testa { display: flex; gap: 8px; align-items: baseline; font-size: 11.5px; color: var(--tenue); }
+.msg-testa b { color: var(--testo); font-weight: var(--grassetto); }
+.msg-testa .num { font-size: 10.5px; }
+.msg-testo { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-scrivi .campo.largo { height: 36px; }
+.schede > button { padding: 0 8px; }
+@media (max-width: 480px) { .schede > button .conto { display: none; } .chat-scrivi { flex-direction: row; } }
+
+/* ── chat riconoscibile: testata con icona, cifrata, chiudi; tasto con i non letti; messaggi che compaiono ── */
+.chat-testa { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.chat-testa > .ico { color: var(--id); }
+.chat-testa b { font-weight: var(--grassetto); }
+.chat-cifrata { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--tenue); }
+.chat-cifrata .ico { width: 12px; height: 12px; }
+.chat-testa .tasto { margin-left: auto; }
+.apri-chat { align-self: flex-start; }
+.apri-chat .ico { color: var(--id); }
+.msg { animation: appare 150ms var(--curva) both !important; }
+.chat { background: color-mix(in srgb, var(--sup), var(--id) 3%); border: 1px solid var(--bordo); border-radius: var(--r-binario); padding: 10px; }
+.notifica > .ico { color: var(--id); flex: none; }
+.vi-freccia .ico { width: 24px; height: 24px; }

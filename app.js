@@ -46,6 +46,9 @@
     "stack-2": '<path d="M12 4l-8 4l8 4l8 -4l-8 -4" /><path d="M4 12l8 4l8 -4" /><path d="M4 16l8 4l8 -4" />',
     "refresh": '<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" /><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />'
   };
+  ICONE.send = '<path d="M10 14l11 -11" /><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5" />';
+  ICONE["chevron-left"] = '<path d="M15 6l-6 6l6 6" />'; ICONE["chevron-right"] = '<path d="M9 6l6 6l-6 6" />';
+  ICONE.chat = '<path d="M8 9h8" /><path d="M8 13h6" /><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z" />';
   const svg = nome => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONE[nome] || "") + "</svg>";
   document.querySelectorAll("[data-ico]").forEach(e => { e.innerHTML = svg(e.dataset.ico); });
   const el = (tag, classe, testo) => { const e = document.createElement(tag); if (classe) e.className = classe; if (testo != null) e.textContent = testo; return e; };
@@ -91,7 +94,7 @@
   function notifica(testo, annulla) {
     let n = $("notifica");
     if (!n) { n = el("div", "notifica"); n.id = "notifica"; n.setAttribute("role", "status"); document.body.appendChild(n); }
-    n.textContent = ""; n.appendChild(el("span", "", testo));
+    n.textContent = ""; n.append(ico("check", 16), el("span", "", testo));
     if (annulla) { const b = tasto("piatto piccolo", null, T("Annulla", "Undo")); b.onclick = () => { annulla(); n.classList.remove("su"); }; n.appendChild(b); }
     n.classList.remove("su"); void n.offsetWidth; n.classList.add("su");
     clearTimeout(notTimer); notTimer = setTimeout(() => n.classList.remove("su"), annulla ? 6000 : 2600);
@@ -143,58 +146,82 @@
     return d.toLocaleDateString(LOC, { day: "numeric", month: "long" }) + T(" alle ", " at ") + h;
   };
   const daQuanto = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? T("da meno di un minuto", "for less than a minute") : T("da ", "for ") + (m < 60 ? m + " min" : m < 1440 ? Math.round(m / 60) + " h" : Math.round(m / 1440) + T(" giorni", " days")); };
-  const presenza = (tipo, testo, sotto) => {
-    const p = $("presenza"); if (!p.classList.contains(tipo)) { p.className = "presenza " + tipo; p.classList.add("cambia"); }
-    $("presenzaTesto").textContent = testo; $("presenzaSotto").textContent = sotto || ""; $("presenzaSotto").hidden = !sotto;
-  };
   const LINK_NO = { scaduto: T("scaduto", "expired"), revocato: T("revocato dal mittente", "revoked by the sender"), esaurito: T("esaurito: download massimi raggiunti", "used up: maximum downloads reached") };
-  function stato(tipo, testo, gesto) {
-    const s = $("stato"); if (s.hidden || !s.classList.contains(tipo)) mostra(s); s.className = "stato entra " + tipo;
-    const segno = $("statoSegno"); segno.textContent = "";
-    if (tipo === "attesa") segno.appendChild(el("span", "giro")); else if (tipo === "ok") segno.innerHTML = svg("check"); else if (tipo === "errore") segno.innerHTML = svg("x");
-    $("statoTesto").textContent = testo;
-    const g = $("statoGesto"); g.hidden = !gesto; if (gesto) { g.textContent = gesto.testo; g.onclick = gesto.fai; }
-  }
   let ricevendo = false;
+  const Ricezioni = new Map();      // id del link -> { card, riga, nome() }
+  let selR = null;
   async function ricevi(link) {
-    ricevendo = true; scegliModo("ricevi"); $("incolla").hidden = true; mostra($("ricevi"));
+    let L0; try { L0 = C.leggiLink(link); } catch (e) { L0 = null; }
+    if (L0 && Ricezioni.has(L0.id)) { scegliRicezione(L0.id); return; }
+    ricevendo = true; scegliModo("ricevi");
+    const card = $("ricevi").cloneNode(true); card.removeAttribute("id");
+    card.querySelectorAll("[id]").forEach(e => { e.dataset.id = e.id; e.removeAttribute("id"); });
+    const q = id => card.querySelector("[data-id=\"" + id + "\"]");
+    $("listaRicevi").appendChild(card);
+    const idR = L0 ? L0.id : C.b64(C.casuale(8));
+    const R = { card, titolo: T("Link ricevuto", "Received link"), sotto: "", classe: "cerca" };
+    Ricezioni.set(idR, R); R.riga = rigaRicezione(idR, R); scegliRicezione(idR);
+    const aggiornaR = () => aggiornaRigaR(R);
+    const presenza = (tipo, testo, sotto) => {
+      const p = q("presenza"); if (!p.classList.contains(tipo)) { p.className = "presenza " + tipo; p.classList.add("cambia"); } R.classe = tipo; R.sotto = testo; aggiornaR();
+      q("presenzaTesto").textContent = testo; q("presenzaSotto").textContent = sotto || ""; q("presenzaSotto").hidden = !sotto;
+    };
+    function stato(tipo, testo, gesto) {
+      const s = q("stato"); if (s.hidden || !s.classList.contains(tipo)) mostra(s); s.className = "stato entra " + tipo;
+      const segno = q("statoSegno"); segno.textContent = "";
+      if (tipo === "attesa") segno.appendChild(el("span", "giro")); else if (tipo === "ok") segno.innerHTML = svg("check"); else if (tipo === "errore") segno.innerHTML = svg("x");
+      q("statoTesto").textContent = testo;
+      const g = q("statoGesto"); g.hidden = !gesto; if (gesto) { g.textContent = ""; g.append(ico("refresh"), el("span", "", gesto.testo)); g.onclick = gesto.fai; }
+    }
     presenza("cerca", T("Verifica del mittente…", "Checking the sender…"));
     history.replaceState(null, "", location.pathname);      // il segreto esce dall'indirizzo (cronologia, schermo condiviso)
-    let L; try { L = C.leggiLink(link); } catch (e) { stato("errore", T("Link non valido o incompleto.", "Invalid or incomplete link.")); $("chiedi").disabled = true; $("presenza").hidden = true; return; }
+    let L; try { L = C.leggiLink(link); } catch (e) { stato("errore", T("Link non valido o incompleto.", "Invalid or incomplete link.")); q("chiedi").disabled = true; q("presenza").hidden = true; return; }
     // chi ha Thule puo' ricevere li': il link passa a Thule (thule://ricevi#v1.…), che apre ThuleFiles; si scarica solo premendo il tasto
-    if (!thule) { $("conThule").hidden = false; $("conThule").onclick = () => { location.href = "thule://ricevi" + link.slice(link.indexOf("#v1.")); }; }
+    if (!thule) { q("conThule").hidden = false; q("conThule").onclick = () => { location.href = "thule://ricevi" + link.slice(link.indexOf("#v1.")); }; }
 
     // ---- presenza: acceso / spento (con l'ultima volta che QUESTO browser l'ha visto acceso) / senza rete / link non piu' valido
     const chiaveVisto = "tf-visto-" + L.id;
     const visto = () => { try { return Number(localStorage.getItem(chiaveVisto)) || 0; } catch (e) { return 0; } };
     let acceso = null, linkNo = null, avviato = false; const aspettaAcceso = [];
-    C.Presenza(link, s => {
+    const chatPronta = C.Presenza(link, s => {
       acceso = s.acceso;
       if (s.acceso) {
         try { localStorage.setItem(chiaveVisto, String(Date.now())); } catch (e) {}
         linkNo = s.no;
-        if (s.no) { presenza("chiuso", T("Link ", "Link ") + (LINK_NO[s.no] || T("non valido", "not valid")), T("Chiedi un nuovo link al mittente.", "Ask the sender for a new link.")); if (!avviato) $("chiedi").disabled = true; }
+        if (s.no) { presenza("chiuso", T("Link ", "Link ") + (LINK_NO[s.no] || T("non valido", "not valid")), T("Chiedi un nuovo link al mittente.", "Ask the sender for a new link.")); if (!avviato) q("chiedi").disabled = true; }
         else presenza("acceso", T("Mittente online", "Sender online"), T("Connesso ", "Connected ") + daQuanto(s.da));
         while (aspettaAcceso.length) aspettaAcceso.shift()();
       } else if (!s.rete) presenza("offline", T("Sei offline", "You are offline"), T("Nuovo tentativo automatico.", "Retrying automatically."));
       else { const v = visto(); presenza("spento", T("Mittente offline", "Sender offline"), (v ? T("Ultima volta online ", "Last online ") + quando(v) + ". " : "") + T("Il download parte appena torna online.", "The download starts when it is back online.")); }
-    }).catch(() => presenza("spento", T("Stato del mittente non disponibile", "Sender status unavailable"), ""));
+    }, m => {
+      aggiungiChat(q("chatLista"), T("Mittente", "Sender"), m.testo, false);
+      const vista = selR === idR && modo === "ricevi" && !q("chatR").hidden && !document.hidden;
+      if (!vista) { R.nonLetti = (R.nonLetti || 0) + 1; R.nuoviChat = true; const b = q("chatBadge"); b.hidden = false; numero(b, R.nonLetti); aggiornaR(); aggiornaTitolo(); notifica(T("Messaggio dal mittente: ", "Message from the sender: ") + m.testo.slice(0, 60)); avvisaThule("chat", { nome: T("Mittente", "Sender") }); }
+    });
+    const letti = () => { R.nonLetti = 0; R.nuoviChat = false; q("chatBadge").hidden = true; aggiornaR(); aggiornaTitolo(); };
+    q("chatChiudi").onclick = () => { q("chatR").hidden = true; mostra(q("chatApri")); };
+    q("chatApri").onclick = () => { q("chatApri").hidden = true; mostra(q("chatR")); letti(); q("chatTesto").focus(); };
+    R.letti = () => { if (!q("chatR").hidden) letti(); };
+    chatPronta.catch(() => presenza("spento", T("Stato del mittente non disponibile", "Sender status unavailable"), ""));
+    q("chatR").hidden = false;
+    const mandaChat = () => { const t = q("chatTesto").value.trim(); if (!t) return; chatPronta.then(o => o.scrivi(t, q("nome").value.trim() || T("Anonimo", "Anonymous"))); aggiungiChat(q("chatLista"), T("Tu", "You"), t, true); q("chatTesto").value = ""; };
+    q("chatManda").onclick = mandaChat; q("chatTesto").addEventListener("keydown", e => { if (e.key === "Enter") mandaChat(); });
     const quandoAcceso = () => acceso && !linkNo ? Promise.resolve() : new Promise(r => aspettaAcceso.push(r));
 
     const parti = async () => {
-      const nome = $("nome").value.trim() || T("Anonimo", "Anonymous");      // facoltativo
+      const nome = q("nome").value.trim() || T("Anonimo", "Anonymous");      // facoltativo
       avviato = true;
-      $("rigaNome").hidden = true; $("conThule").hidden = true;
+      q("rigaNome").hidden = true; q("conThule").hidden = true;
       const sessione = C.b64(C.casuale(12));      // la stessa pagina che si ricollega non conta come un altro scaricamento
       const ricevuti = {}, scelti = new Set(), finiti = new Set();
       const coda = [], attese = []; let elenco = null, cartella = null;
-      const riga = i => $("elencoFile").children[i];
+      const riga = i => q("elencoFile").children[i];
       const totale = () => {
         if (!elenco) return;
         const tot = Array.from(scelti).reduce((s, i) => s + elenco.files[i].misura, 0), ok = Array.from(scelti).reduce((s, i) => s + Math.min(elenco.files[i].misura, ricevuti[i] || 0), 0);
-        if ($("totaleRicevi").hidden && scelti.size >= 2) mostra($("totaleRicevi"));
-        $("barraTutti").style.width = (tot ? ok * 100 / tot : 0).toFixed(1) + "%";
-        $("testoTutti").textContent = finiti.size + T(" di ", " of ") + nFile(scelti.size) + " · " + Math.floor(tot ? ok * 100 / tot : 0) + " %";
+        if (q("totaleRicevi").hidden && scelti.size >= 2) mostra(q("totaleRicevi"));
+        q("barraTutti").style.width = (tot ? ok * 100 / tot : 0).toFixed(1) + "%";
+        q("testoTutti").textContent = finiti.size + T(" di ", " of ") + nFile(scelti.size) + " · " + Math.floor(tot ? ok * 100 / tot : 0) + " %";
       };
       const statoFile = (i, testo, classe) => { const r = riga(i); if (!r) return; const s = r.querySelector(".stato-file"); s.textContent = testo; s.className = "stato-file " + (classe || ""); };
       const tastoDi = i => riga(i) && riga(i).querySelector(".tasto");
@@ -209,8 +236,9 @@
       };
       const disegnaElenco = m => {
         const tot = m.files.reduce((s, x) => s + x.misura, 0);
-        numero($("contoFile"), m.files.length); $("misuraFile").textContent = misura(tot); mostra($("testaElenco"));
-        const box = $("elencoFile"); box.hidden = false; box.textContent = "";
+        R.titolo = nomeLink(m.files); aggiornaR();
+        numero(q("contoFile"), m.files.length); q("misuraFile").textContent = misura(tot); mostra(q("testaElenco"));
+        const box = q("elencoFile"); box.hidden = false; box.textContent = "";
         m.files.forEach((f, i) => {
           const r = el("div", "file-riga riga-ricevi"), testi = el("span", "fr-testi"), b = tasto("piccolo", "download", T("Scarica", "Download"), T("Scegli dove salvarlo", "Choose where to save it"));
           testi.append(el("span", "nome", f.nome), el("span", "stato-file tenue", T("Pronto", "Ready")));
@@ -220,10 +248,10 @@
           r.addEventListener("dblclick", ev => { if (!ev.target.closest("button") && !b.disabled && !r.classList.contains("finito")) metti(i, false); });
         });
         cascata(box);
-        $("tutti").hidden = m.files.length < 2;
-        $("tutti").onclick = async () => {
+        q("tutti").hidden = m.files.length < 2;
+        q("tutti").onclick = async () => {
           if (window.showDirectoryPicker) { try { cartella = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { if (e && e.name === "AbortError") return; } }
-          $("tutti").disabled = true;
+          q("tutti").disabled = true;
           for (let i = 0; i < m.files.length; i++) if (!tastoDi(i).disabled && !finiti.has(i)) await metti(i, true);
         };
       };
@@ -267,7 +295,7 @@
             const pc = fatti * 100 / tot, s = (Date.now() - t0) / 1000, byte = Math.min(f.misura, fatti * (elenco.pezzo || 65536));
             statoFile(i, Math.floor(pc) + " %" + (s > 0.5 ? " · " + velocita(byte / s) : ""), "corre");
             const r = riga(i); if (r) { const b = r.querySelector(".barra"); b.classList.add("attiva"); b.firstChild.style.width = pc.toFixed(1) + "%"; }
-            ricevuti[i] = byte; totale(); $("totaleRicevi").querySelector(".barra").classList.add("attiva"); flusso($("flussoRicevi"), "via");
+            ricevuti[i] = byte; totale(); q("totaleRicevi").querySelector(".barra").classList.add("attiva"); flusso(q("flussoRicevi"), "via");
             stato("attesa", T("Download di «", "Downloading “") + f.nome + T("»…", "”…"));
           },
           esitoFile: (i, ok, sha, perche) => {
@@ -278,9 +306,9 @@
             if (ok) { finiti.add(i); ricevuti[i] = elenco.files[i].misura; totale(); }
           }
         });
-        document.querySelectorAll("#ricevi .barra.attiva").forEach(b => b.classList.remove("attiva"));
-        flusso($("flussoRicevi"), ["caduto", "non-raggiungibile"].includes(esito.perche) && !$("flussoRicevi").hidden ? "rotta" : "fermo");
-        if (esito.ok) { stato("ok", T("Completato. Integrità verificata (SHA-256).", "Done. Integrity verified (SHA-256).")); $("statoSegno").classList.add("pop"); $("tutti").hidden = true; return; }
+        card.querySelectorAll(".barra.attiva").forEach(b => b.classList.remove("attiva"));
+        flusso(q("flussoRicevi"), ["caduto", "non-raggiungibile"].includes(esito.perche) && !q("flussoRicevi").hidden ? "rotta" : "fermo");
+        if (esito.ok) { stato("ok", T("Completato. Integrità verificata (SHA-256).", "Done. Integrity verified (SHA-256).")); q("statoSegno").classList.add("pop"); q("tutti").hidden = true; return; }
         // collegamento caduto, o PC di chi manda sparito: si riprova da soli. Acceso ma irraggiungibile per 3 volte: e' la rete
         const ripetibile = ["caduto", "non-raggiungibile"].includes(esito.perche) || /broker|segnalazione|collegamento/.test(esito.perche);
         const riprova = { testo: T("Riprova", "Retry"), fai: () => location.reload() };
@@ -307,10 +335,39 @@
         return;
       }
     };
-    $("chiedi").addEventListener("click", parti, { once: true });
-    $("nome").addEventListener("keydown", e => { if (e.key === "Enter") $("chiedi").click(); });
-    $("nome").focus();
+    q("chiedi").addEventListener("click", parti, { once: true });
+    q("nome").addEventListener("keydown", e => { if (e.key === "Enter") q("chiedi").click(); });
+    q("nome").focus();
   }
+  function rigaRicezione(id, R) {
+    const r = el("button", "voce-link"); r.type = "button"; r.setAttribute("role", "option");
+    const mini = el("span", "vl-mini cerca"); mini.append(el("span", "mini tipo", "↓"), el("span", "pallino"));
+    const testi = el("span", "vl-testi"), nome = el("span", "vl-nome"), sotto = el("span", "vl-sotto"); testi.append(nome, sotto);
+    const chip = el("span", "chip-stato richiesta"); chip.hidden = true;
+    r.append(mini, testi, chip); r.onclick = () => scegliRicezione(id); $("vociRicevi").appendChild(r);
+    return { r, mini, nome, sotto, chip };
+  }
+  function aggiornaRigaR(R) {
+    const g = R.riga; if (!g) return; g.nome.textContent = R.titolo; g.sotto.textContent = R.sotto;
+    g.mini.className = "vl-mini " + ({ acceso: "acceso", spento: "chiuso", offline: "offline", chiuso: "chiuso" }[R.classe] || "cerca");
+    g.chip.hidden = !R.nuoviChat; g.chip.textContent = T("Messaggio", "Message");
+  }
+  function scegliRicezione(id) {
+    selR = id; $("incolla").hidden = true;
+    for (const [k, R] of Ricezioni) { const si = k === id; if (si && R.card.hidden) mostra(R.card); else if (!si) R.card.hidden = true; R.riga.r.classList.toggle("scelta", si); if (si && R.letti) R.letti(); aggiornaRigaR(R); }
+    $("colonnaRicevi").hidden = false; $("gestioneRicevi").classList.add("doppia"); numero($("contoRicevi"), Ricezioni.size); scegliModo("ricevi");
+  }
+  $("nuovoRicevi").onclick = () => { selR = null; for (const R of Ricezioni.values()) { R.card.hidden = true; R.riga.r.classList.remove("scelta"); } mostra($("incolla")); $("linkIncollato").value = ""; $("linkIncollato").focus(); };
+  const aggiornaTitolo = () => {
+    let n = 0; for (const L of Links.values()) n += L.nonLetti || 0; for (const R of Ricezioni.values()) n += R.nonLetti || 0;
+    document.title = (n ? "(" + n + ") " : "") + "ThuleFiles";
+  };
+  // un messaggio della chat: chi, testo, ora; i propri a destra
+  function aggiungiChat(box, chi, testo, mio) {
+    const m = el("div", "msg" + (mio ? " mio" : "")), t = el("div", "msg-testa"); t.append(el("b", "", chi), el("span", "num", ora()));
+    m.append(t, el("div", "msg-testo", testo)); box.appendChild(m); box.scrollTop = box.scrollHeight;
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) return; const R = selR && Ricezioni.get(selR); if (modo === "ricevi" && R && R.letti) R.letti(); const L = sel && Links.get(sel); if (modo === "invia" && L && L.scheda === "chat" && L.nonLetti) { L.nonLetti = 0; disegnaChat(L); aggiornaLink(L); aggiornaTitolo(); } });
   // il flusso: due PC e i pacchetti che corrono dall'uno all'altro mentre arrivano dati
   const flusso = (f, st) => { if (st === "via") { if (f.hidden) mostra(f); f.classList.remove("rotta"); } else if (st === "rotta") f.classList.add("rotta"); else f.hidden = true; };
 
@@ -319,7 +376,6 @@
     const t = String(testo || "").trim(), i = t.indexOf("#v1."), h = i >= 0 ? t.slice(i) : "#" + t;
     try { C.leggiLink(h); } catch (e) { $("incollaErrore").hidden = false; $("incolla").classList.remove("scuoti"); void $("incolla").offsetWidth; $("incolla").classList.add("scuoti"); return false; }
     $("incollaErrore").hidden = true;
-    if (ricevendo) { scegliModo("ricevi"); notifica(T("Un download è già aperto in questa pagina.", "A download is already open on this page.")); return false; }
     ricevi(h); return true;
   }
   $("apriLink").addEventListener("click", () => apriRicevuto($("linkIncollato").value));
@@ -580,6 +636,7 @@
     if (no === "scaduto") return { classe: "chiuso", testo: T("Scaduto", "Expired"), azione: T("Rinnova", "Renew"), fai: rinnova };
     if (no === "esaurito") return { classe: "chiuso", testo: T("Limite raggiunto", "Limit reached"), azione: T("Aumenta limite", "Raise limit"), fai: aumenta };
     if (n) return { classe: "richiesta", testo: T("Richiesta", "Request") + " " + n };
+    if (L.nonLetti) return { classe: "richiesta", testo: T("Messaggio", "Message") + " " + L.nonLetti };
     if (corre) return { classe: "corre", testo: corre + T(" in download", " downloading") };
     return statoLink(L);
   };
@@ -598,7 +655,7 @@
     schede.addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b && sel) scegliScheda(Links.get(sel), b.dataset.v); });
     schede.addEventListener("keydown", e => {
       if (!sel || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-      const v = ["file", "chi", "impostazioni"], L = Links.get(sel), i = (v.indexOf(L.scheda) + (e.key === "ArrowRight" ? 1 : 2)) % 3;
+      const v = ["file", "chi", "chat", "impostazioni"], L = Links.get(sel), i = (v.indexOf(L.scheda) + (e.key === "ArrowRight" ? 1 : 3)) % 4;
       scegliScheda(L, v[i]); schede.querySelector('[data-v="' + v[i] + '"]').focus();
     });
     if (window.ResizeObserver) new ResizeObserver(() => mettiPillola()).observe(schede);
@@ -626,6 +683,8 @@
     $("dtTogliScelti").onclick = () => { const L = Links.get(sel); togliFile(L, Array.from(L.scelti)); };
     $("dtSpostaScelti").onclick = () => { const L = Links.get(sel); spostaFile(L, Array.from(L.scelti)); };
     $("dtAggiungi").onclick = async () => { const L = Links.get(sel); if (!L) return; aggiungiAlLink(L, await scegliFile()); };
+    const mandaDt = () => { const L = Links.get(sel), t = $("dtChatTesto").value.trim(); if (!L || !t || !L.attiva || !L.chatDa.size) return; L.chatDa.forEach(id => L.attiva.scrivi(id, t)); L.chat.push({ chi: T("Tu", "You"), testo: t, ora: ora(), mio: true }); $("dtChatTesto").value = ""; disegnaChat(L); };
+    $("dtChatManda").onclick = mandaDt; $("dtChatTesto").addEventListener("keydown", e => { if (e.key === "Enter") mandaDt(); });
     $("dtFile").addEventListener("keydown", e => { if (e.key === "Escape" && sel) { Links.get(sel).scelti.clear(); disegnaFile(Links.get(sel)); } });
   }
   const chiave = f => f.sha256 + "|" + f.nome;
@@ -661,7 +720,7 @@
   }
   function scegliScheda(L, v) {
     const prima = L.scheda; L.scheda = v;
-    const ordine = ["file", "chi", "impostazioni"], verso = ordine.indexOf(v) >= ordine.indexOf(prima) ? "da-destra" : "da-sinistra";
+    const ordine = ["file", "chi", "chat", "impostazioni"], verso = ordine.indexOf(v) >= ordine.indexOf(prima) ? "da-destra" : "da-sinistra";
     $("dtSchede").querySelectorAll("button[data-v]").forEach(b => { const si = b.dataset.v === v; b.setAttribute("aria-selected", si); b.tabIndex = si ? 0 : -1; });
     // la vista nuova scivola dal lato della scheda scelta (stessa ossatura: si puo')
     document.querySelectorAll("#dettaglio .vista").forEach(x => {
@@ -671,6 +730,7 @@
     });
     mettiPillola();
     if (v === "chi") { L.firma = ""; disegnaPersone(L); }
+    if (v === "chat") { L.nonLetti = 0; disegnaChat(L); aggiornaLink(L); aggiornaTitolo(); setTimeout(() => $("dtChatTesto").focus(), 0); }
   }
   function mettiPillola() {
     const s = $("dtSchede"), b = s.querySelector('button[aria-selected="true"]'), p = s.querySelector(".pillola");
@@ -690,7 +750,15 @@
     const reg = $("dtRegistro"); reg.textContent = ""; L.registro.forEach(x => reg.prepend(rigaRegistro(x)));
     L.firma = "";
     scegliScheda(L, L.scheda || "file");
-    disegnaFile(L); disegnaPersone(L); aggiornaTesta(L);
+    disegnaFile(L); disegnaPersone(L); aggiornaTesta(L); disegnaChat(L);
+  }
+  function disegnaChat(L) {
+    if (sel !== L.c.id) return;
+    const box = $("dtChat"); box.textContent = ""; L.chat.forEach(m => { aggiungiChat(box, m.chi, m.testo, m.mio); box.lastChild.querySelector(".num").textContent = m.ora; });
+    $("dtChatVuoto").hidden = L.chat.length > 0;
+    const b = $("dtBadgeChat"); b.hidden = !L.nonLetti; if (L.nonLetti) numero(b, L.nonLetti);
+    const puo = L.chatDa.size > 0 && !chiusa(L.c); $("dtChatTesto").disabled = $("dtChatManda").disabled = !puo;
+    $("dtChatTesto").placeholder = puo ? T("Scrivi a chi ha il link", "Write to whoever has the link") : T("Rispondi quando qualcuno ti scrive", "Reply once someone writes to you");
   }
   const rigaRegistro = x => { const li = el("li"); li.append(el("span", "num", x.ora), el("span", "", x.testo)); return li; };
   function aggiornaTesta(L) {
@@ -794,7 +862,7 @@
     if (p.stato === "scarica" || p.stato === "accettato") {
       const pc = p.misura ? Math.min(100, p.byte * 100 / p.misura) : 0;
       const val = el("span", "valori"); p.elPc = el("span", "num", Math.floor(pc) + " %"); p.elVel = el("span", "tenue", velocita(p.velocita)); val.append(p.elPc, p.elVel); destra.appendChild(val);
-      const x = tasto("piccolo", null, T("Interrompi", "Stop"), T("Ferma il download di questa persona", "Stop this person's download")); x.onclick = () => { p.interrotto = true; if (L.attiva) L.attiva.interrompi(p.req); x.disabled = true; };
+      const x = tasto("piccolo", "ban", T("Interrompi", "Stop"), T("Ferma il download di questa persona", "Stop this person's download")); x.onclick = () => { p.interrotto = true; if (L.attiva) L.attiva.interrompi(p.req); x.disabled = true; };
       destra.appendChild(x);
       const b = el("div", "barra attiva"), f = el("div"); f.style.width = pc.toFixed(1) + "%"; b.appendChild(f); r.appendChild(b); p.elBarra = f;
     } else if (p.stato === "attesa") {
@@ -885,7 +953,7 @@
 
   // ---- una condivisione: la sua riga a sinistra, il Mittente, il salvataggio. Il dettaglio a destra la mostra quando e' scelta
   function avviaCondivisione(c, elenco, ripresa) {
-    const L = { c, elenco, attiva: null, aperti: new Set(), persone: new Map(), perReq: new Map(), registro: [], scelti: new Set(), scheda: "file", firma: "" };
+    const L = { chat: [], chatDa: new Set(), nonLetti: 0, c, elenco, attiva: null, aperti: new Set(), persone: new Map(), perReq: new Map(), registro: [], scelti: new Set(), scheda: "file", firma: "" };
     Links.set(c.id, L);
     L.salva = () => { if (!chiusa(c)) Archivio.metti(c); else Archivio.togli(c.id); };
     L.annota = testo => { const x = { ora: ora(), testo }; L.registro.push(x); if (sel === c.id) $("dtRegistro").prepend(rigaRegistro(x)); };
@@ -930,6 +998,8 @@
             avvisaThule("richiesta", { nome: d.nome, ip: ipCorto(d.ip), file: L.elenco.length === 1 ? L.elenco[0].nome : nFile(L.elenco.length) });
           }),
           accetta,
+          // la chat: un messaggio da chi ha il link; si risponde a tutti quelli che hanno scritto
+          chat: d => { L.chatDa.add(d.da); L.chat.push({ chi: d.nome || T("Anonimo", "Anonymous"), testo: d.testo, ora: ora(), mio: false }); if (sel !== L.c.id || L.scheda !== "chat" || modo !== "invia" || document.hidden) { L.nonLetti++; notifica("«" + (d.nome || T("Anonimo", "Anonymous")) + "»: " + d.testo.slice(0, 60)); avvisaThule("chat", { nome: d.nome || T("Anonimo", "Anonymous") }); } disegnaChat(L); aggiornaLink(L); aggiornaTitolo(); },
           evento: (tipo, d) => {
             const p0 = d.req ? L.perReq.get(d.req) : null, p = p0 && p0.req === d.req ? p0 : null;
             if (tipo === "inizio") { L.aperti.add(d.req); if (p) { p.stato = "scarica"; p.byte = 0; p.misura = d.misura; p.fileOra = d.file; p.tInizio = 0; } }

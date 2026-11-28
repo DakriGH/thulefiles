@@ -258,6 +258,8 @@
         else if (await macGiusto(k, p.mac, "candidato", p.conn, p.c)) { const q = inAnticipo[p.conn] || (inAnticipo[p.conn] = []); if (q.length < 50) q.push(p); }
       }
       else if (m.type === "CHIUSO") opz.evento("segnale-chiuso", {});
+      // la chat: messaggi brevi cifrati col segreto del link (come tutta la segnalazione), da chi ha il link a chi manda
+      else if (m.type === "CHAT" && opz.chat && typeof p.testo === "string" && p.testo.length <= 2000) opz.chat({ da: m.src, nome: String(p.nome || "").slice(0, 60), testo: p.testo });
     });
     async function servi(dc, pc, req) {
       await canaleAperto(dc);
@@ -308,7 +310,7 @@
     if (!opz.files) opz.files = [{ nome: opz.nome, misura: opz.misura, sha256: opz.sha256, leggi: opz.leggi }];   // un file solo (il collaudo di Thule)
     if (!opz.accetta) opz.accetta = async () => true;
     await segnale.apri();
-    return { inLinea: () => segnale.inLinea(), interrompi: req => { fermati.add(req); }, chiudi: () => { segnale.chiudi(); Object.keys(conn).forEach(c => { try { conn[c].close(); } catch (e) {} }); }, nome: k.mittente };
+    return { inLinea: () => segnale.inLinea(), interrompi: req => { fermati.add(req); }, scrivi: (dst, testo) => segnale.manda("CHAT", dst, { testo: String(testo).slice(0, 2000) }), chiudi: () => { segnale.chiudi(); Object.keys(conn).forEach(c => { try { conn[c].close(); } catch (e) {} }); }, nome: k.mittente };
   }
 
   // ================= chi RICEVE (la pagina, o Thule): opz: { link, nome, stato(testo, tipo), elenco(m) (l'elenco dei file arrivato),
@@ -398,12 +400,13 @@
 
   // ================= «e' acceso?»: chi ha il link chiede ogni 8 s «ci sei?»; chi manda risponde firmato. cb({ acceso, da, no, rete })
   //   acceso: risposto entro 5 s · da: da quando condivide · no: "scaduto"/"revocato"/"esaurito" se il link non vale piu' · rete: false = siamo noi senza rete
-  async function Presenza(link, cb) {
+  async function Presenza(link, cb, suChat) {
     const L = leggiLink(link), k = await chiavi(L.segreto, L.idB);
     const segnale = new Segnale("thule-p-" + hex(casuale(12)), k);
     let chiuso = false, attesa = null;
     segnale.su(async m => {
       const p = m.payload || {};
+      if (m.type === "CHAT" && suChat && m.src === k.mittente && typeof p.testo === "string" && p.testo.length <= 2000) { suChat({ testo: p.testo }); return; }
       if (m.type !== "PONG" || !attesa || p.nonce !== attesa || typeof p.da !== "number") return;
       if (!(await macGiusto(k, p.mac, "pong", p.nonce, p.da, p.no || ""))) return;
       attesa = null; cb({ acceso: true, da: p.da, no: p.no || null, rete: true });
@@ -418,7 +421,7 @@
       if (!chiuso && attesa === n) { attesa = null; cb({ acceso: false, rete: segnale.inLinea() }); }
     };
     giro(); const t = setInterval(giro, 8000);
-    return { chiudi: () => { chiuso = true; clearInterval(t); segnale.chiudi(); } };
+    return { chiudi: () => { chiuso = true; clearInterval(t); segnale.chiudi(); }, scrivi: (testo, nome) => segnale.manda("CHAT", k.mittente, { testo: String(testo).slice(0, 2000), nome: String(nome || "").slice(0, 60) }) };
   }
 
   glob.ThuleCondividi = { Mittente, Ricevente, Presenza, leggiLink, faiLink, b64, deb64, casuale, Sha256, VERSIONE, diagnosi: f => { diagnosi = f; } };

@@ -23,8 +23,8 @@
 <link rel="icon" href="../icona.svg" type="image/svg+xml">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icona-192.png">
-<link rel="stylesheet" href="../base.css?v=2.0.24">
-<link rel="stylesheet" href="../stile.css?v=2.0.24">
+<link rel="stylesheet" href="../base.css?v=2.0.25">
+<link rel="stylesheet" href="../stile.css?v=2.0.25">
 </head>
 <body>
 <main>
@@ -44,9 +44,9 @@
       <aside class="riquadro colonna" id="colonna" hidden aria-label="I tuoi link" data-en-aria="Your links">
         <div class="colonna-testa"><span class="titolo-col" data-en="Links">Link <span class="num conto" id="contoLink">0</span></span><button class="tasto piccolo" id="nuovo" type="button" title="Prepara un altro link" data-en-title="Prepare another link"><span class="ico ico-18" data-ico="plus"></span><span data-en="New">Nuovo</span></button></div>
         <div class="riprendi" id="riprendi" hidden>
-          <div class="rp-testa"><span class="ico ico-18" data-ico="refresh"></span><span class="riprendi-testo" id="riprendiTesto"></span><button class="tasto principale piccolo" id="riprendiTasto" type="button" data-en="Resume">Riprendi</button></div>
+          <div class="rp-testa"><span class="ico ico-18" data-ico="refresh"></span><span class="riprendi-testo" id="riprendiTesto"></span><button class="tasto principale piccolo" id="riprendiTasto" type="button" data-en="Resume"><span class="ico ico-18" data-ico="refresh"></span>Riprendi</button></div>
           <div class="rp-lista" id="riprendiLista"></div>
-          <button class="tasto piatto piccolo rp-tutti" id="scartaTutti" type="button" data-en="Discard all">Scarta tutto</button>
+          <button class="tasto piatto piccolo rp-tutti" id="scartaTutti" type="button" data-en="Discard all"><span class="ico ico-18" data-ico="x"></span>Scarta tutto</button>
         </div>
         <input class="campo cerca" id="cercaLink" type="search" autocomplete="off" spellcheck="false" placeholder="Cerca un file" data-en-placeholder="Search a file" aria-label="Cerca un file nei link" data-en-aria="Search a file in your links" hidden>
         <p class="vuoto piccolo" id="cercaVuoto" hidden data-en="No link with this file">Nessun link con questo file</p>
@@ -64,7 +64,7 @@
             <span class="tenue piccolo"><span class="ink" data-en="Browse">Sfoglia</span> · Ctrl+V</span>
             <span class="guida" data-en="Choose files|Share the link|Direct, encrypted download"><b>1</b>Scegli i file<b>2</b>Condividi il link<b>3</b>Download diretto, cifrato</span>
           </label>
-          <div class="elenco-testa" id="testaScelti" hidden><span class="titolo-col" data-en="Files">File <span class="num conto" id="contoScelti">0</span></span><span class="tenue num-misura" id="misuraScelti"></span><button class="tasto piatto piccolo" id="togliTutti" type="button" data-en="Clear">Svuota</button></div>
+          <div class="elenco-testa" id="testaScelti" hidden><span class="titolo-col" data-en="Files">File <span class="num conto" id="contoScelti">0</span></span><span class="tenue num-misura" id="misuraScelti"></span><button class="tasto piatto piccolo" id="togliTutti" type="button" data-en="Clear"><span class="ico ico-18" data-ico="x"></span>Svuota</button></div>
           <div class="file-lista" id="scelti" hidden></div>
           <label class="riga-aggiungi" for="file" id="aggiungi" hidden tabindex="0"><span class="ico ico-16" data-ico="plus"></span><span data-en="Add files">Aggiungi file</span></label>
           <details class="avanzate"><summary><span class="ico ico-16" data-ico="settings"></span><span data-en="Advanced options">Opzioni avanzate</span><span class="tenue av-riassunto" id="avRiassunto"></span></summary>
@@ -73,7 +73,7 @@
             <label class="controllo"><span data-en="Max downloads">Download massimi</span><select class="campo scelta" id="massimo"><option value="1">1</option><option value="5" selected>5</option><option value="20">20</option><option value="0" data-en="Unlimited">Illimitati</option></select></label>
             <label class="controllo interr"><input class="interruttore" type="checkbox" id="chiediPrima"><span data-en="Ask before sending">Chiedi prima di mandare</span></label>
           </div></details>
-          <div class="fondo"><button class="tasto grande" id="annullaNuovo" type="button" hidden data-en="Cancel">Annulla</button><button class="tasto principale grande" id="crea" type="button" disabled><span class="ico ico-18" data-ico="copy"></span><span id="creaTesto" data-en="Create link">Crea link</span></button></div>
+          <div class="fondo"><button class="tasto grande" id="annullaNuovo" type="button" hidden data-en="Cancel"><span class="ico ico-18" data-ico="x"></span>Annulla</button><button class="tasto principale grande" id="crea" type="button" disabled><span class="ico ico-18" data-ico="copy"></span><span id="creaTesto" data-en="Create link">Crea link</span></button></div>
         </div>
 
         <!-- il link scelto -->
@@ -93,6 +93,7 @@
             <span class="pillola" aria-hidden="true"></span>
             <button type="button" role="tab" data-v="file"><span class="ico ico-16" data-ico="stack-2"></span><span data-en="Files">File</span><span class="num conto" id="dtContoFile">0</span></button>
             <button type="button" role="tab" data-v="chi"><span class="ico ico-16" data-ico="download"></span><span data-en="Downloads">Download</span><span class="num conto" id="dtContoChi">0</span><span class="badge" id="dtBadge" hidden>0</span></button>
+            <button type="button" role="tab" data-v="chat"><span class="ico ico-16" data-ico="chat"></span><span data-en="Chat">Chat</span><span class="badge" id="dtBadgeChat" hidden>0</span></button>
             <button type="button" role="tab" data-v="impostazioni"><span class="ico ico-16" data-ico="settings"></span><span data-en="Settings">Impostazioni</span></button>
           </div>
 
@@ -114,6 +115,13 @@
             <details class="registro"><summary data-en="Activity">Registro</summary><ol id="dtRegistro"></ol></details>
           </div>
 
+          <div class="vista" data-vista="chat" hidden>
+            <div class="chat-testa"><span class="ico ico-16" data-ico="chat"></span><b data-en="Chat with whoever has the link">Chat con chi ha il link</b><span class="chat-cifrata"><span class="ico ico-16" data-ico="lock"></span><span data-en="encrypted">cifrata</span></span></div>
+            <p class="vuoto" id="dtChatVuoto" data-en="No messages. Whoever has the link can write to you here.">Nessun messaggio. Chi ha il link può scriverti qui.</p>
+            <div class="chat-lista" id="dtChat"></div>
+            <div class="linea chat-scrivi"><input class="campo largo" id="dtChatTesto" type="text" maxlength="2000" autocomplete="off" placeholder="Scrivi a chi ha il link" data-en-placeholder="Write to whoever has the link" aria-label="Messaggio" data-en-aria="Message"><button class="tasto principale" id="dtChatManda" type="button"><span class="ico ico-18" data-ico="send"></span><span data-en="Send">Invia</span></button></div>
+          </div>
+
           <div class="vista" data-vista="impostazioni" hidden>
             <div class="righe-imp">
               <label class="riga-imp"><span class="ri-testo"><b data-en="Expires">Scadenza</b><span data-en="How long the link works.">Durata del link.</span></span><select class="campo scelta" id="dtScade"><option value="3600" data-en="1 hour">1 ora</option><option value="86400" data-en="24 hours">24 ore</option><option value="604800" data-en="7 days">7 giorni</option><option value="0" data-en="Never">Mai</option></select></label>
@@ -128,6 +136,12 @@
 
   <!-- RICEVERE: incollare un link ricevuto; un link ThuleFiles aperto nel browser arriva qui da solo -->
   <section id="zonaRicevi" hidden>
+    <div class="gestione" id="gestioneRicevi">
+      <aside class="riquadro colonna" id="colonnaRicevi" hidden aria-label="Link ricevuti" data-en-aria="Received links">
+        <div class="colonna-testa"><span class="titolo-col" data-en="Received">Ricevuti <span class="num conto" id="contoRicevi">0</span></span><button class="tasto piccolo" id="nuovoRicevi" type="button" title="Apri un altro link ricevuto" data-en-title="Open another received link"><span class="ico ico-18" data-ico="plus"></span><span data-en="New">Nuovo</span></button></div>
+        <div class="lista-link" id="vociRicevi" role="listbox"></div>
+      </aside>
+      <div class="destra">
     <div class="riquadro incolla" id="incolla">
       <div class="vista-testa"><h2 data-en="Receive files">Ricevi file</h2><p class="tenue piccolo" data-en="Paste the link you received. Links opened in the browser land here on their own.">Incolla il link ricevuto. I link aperti nel browser arrivano qui da soli.</p></div>
       <div class="linea"><input class="campo largo mono" id="linkIncollato" type="text" autocomplete="off" spellcheck="false" placeholder="https://…/thulefiles/#v1.…" aria-label="Link ricevuto" data-en-aria="Received link"><button class="tasto principale grande" id="apriLink" type="button"><span class="ico ico-18" data-ico="download"></span><span data-en="Open">Apri</span></button></div>
@@ -136,12 +150,21 @@
 
     <div class="riquadro ricevi" id="ricevi" hidden>
       <div class="presenza cerca" id="presenza" role="status" aria-live="polite"><span class="pallino"></span><div class="pr-testi"><div id="presenzaTesto" class="forte"></div><div class="piccolo tenue" id="presenzaSotto" hidden></div></div></div>
-      <div class="linea" id="rigaNome"><input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="Nome (facoltativo)" data-en-placeholder="Name (optional)" aria-label="Il tuo nome" data-en-aria="Your name"><button class="tasto piatto" id="conThule" type="button" hidden data-en="Open in Thule">Apri con Thule</button><button class="tasto principale grande" id="chiedi" type="button"><span class="ico ico-18" data-ico="download"></span><span data-en="Receive">Ricevi</span></button></div>
+      <div class="linea" id="rigaNome"><input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="Nome (facoltativo)" data-en-placeholder="Name (optional)" aria-label="Il tuo nome" data-en-aria="Your name"><button class="tasto piatto" id="conThule" type="button" hidden data-en="Open in Thule"><span class="ico ico-18" data-ico="device-desktop"></span>Apri con Thule</button><button class="tasto principale grande" id="chiedi" type="button"><span class="ico ico-18" data-ico="download"></span><span data-en="Receive">Ricevi</span></button></div>
       <div class="stato" id="stato" hidden><span class="segno" id="statoSegno"></span><span id="statoTesto"></span><button class="tasto piccolo" id="statoGesto" type="button" hidden></button></div>
       <div class="elenco-testa" id="testaElenco" hidden><span class="titolo-col" data-en="Files">File <span class="num conto" id="contoFile">0</span></span><span class="tenue num-misura" id="misuraFile"></span><button class="tasto principale" id="tutti" type="button" hidden><span class="ico ico-18" data-ico="download"></span><span data-en="Download all">Scarica tutto</span></button></div>
       <div class="flusso" id="flussoRicevi" hidden aria-hidden="true"><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span><span data-en="Sender">Mittente</span></span><span class="pista"><i></i><i></i><i></i><i></i></span><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span><span data-en="You">Tu</span></span></div>
       <div class="file-lista" id="elencoFile" hidden></div>
       <div class="totale" id="totaleRicevi" hidden><div class="barra"><div id="barraTutti"></div></div><p class="tenue piccolo" id="testoTutti"></p></div>
+      <div class="chat" id="chatR" hidden>
+        <div class="chat-testa"><span class="ico ico-16" data-ico="chat"></span><b data-en="Chat with the sender">Chat col mittente</b><span class="chat-cifrata"><span class="ico ico-16" data-ico="lock"></span><span data-en="encrypted">cifrata</span></span><button class="tasto piatto icona" id="chatChiudi" type="button" title="Chiudi la chat" data-en-title="Close the chat" aria-label="Chiudi la chat" data-en-aria="Close the chat"><span class="ico ico-16" data-ico="x"></span></button></div>
+        <div class="chat-lista" id="chatLista"></div>
+        <div class="linea chat-scrivi"><input class="campo largo" id="chatTesto" type="text" maxlength="2000" autocomplete="off" placeholder="Scrivi un messaggio" data-en-placeholder="Write a message" aria-label="Messaggio" data-en-aria="Message"><button class="tasto principale" id="chatManda" type="button"><span class="ico ico-18" data-ico="send"></span><span data-en="Send">Invia</span></button></div>
+      </div>
+      <button class="tasto apri-chat" id="chatApri" type="button" hidden><span class="ico ico-18" data-ico="chat"></span><span data-en="Chat with the sender">Chat col mittente</span><span class="badge" id="chatBadge" hidden>0</span></button>
+    </div>
+        <div id="listaRicevi" class="lista-ricevi"></div>
+      </div>
     </div>
   </section>
 
@@ -165,17 +188,17 @@
 <div class="visore" id="visore" hidden role="dialog" aria-modal="true" aria-label="Anteprima" data-en-aria="Preview">
   <div class="vi-testa"><span class="vi-nome" id="viNome"></span><span class="num vi-info" id="viInfo"></span><button class="tasto piatto icona" id="viChiudi" type="button" title="Chiudi (Esc)" data-en-title="Close (Esc)" aria-label="Chiudi" data-en-aria="Close"><span class="ico ico-18" data-ico="x"></span></button></div>
   <div class="vi-corpo" id="viCorpo"></div>
-  <button class="tasto vi-freccia vi-prima" id="viPrima" type="button" title="Precedente (←)" data-en-title="Previous (←)" aria-label="Precedente" data-en-aria="Previous">‹</button>
-  <button class="tasto vi-freccia vi-dopo" id="viDopo" type="button" title="Successivo (→)" data-en-title="Next (→)" aria-label="Successivo" data-en-aria="Next">›</button>
+  <button class="tasto vi-freccia vi-prima" id="viPrima" type="button" title="Precedente (←)" data-en-title="Previous (←)" aria-label="Precedente" data-en-aria="Previous"><span class="ico ico-18" data-ico="chevron-left"></span></button>
+  <button class="tasto vi-freccia vi-dopo" id="viDopo" type="button" title="Successivo (→)" data-en-title="Next (→)" aria-label="Successivo" data-en-aria="Next"><span class="ico ico-18" data-ico="chevron-right"></span></button>
 </div>
 
 <dialog id="conferma">
   <h2 data-en="Revoke the link?">Revocare il link?</h2>
   <p data-en="Downloads in progress stop and the link stops working.">I download in corso si interrompono e il link smette di funzionare.</p>
-  <div class="fondo"><button class="tasto" id="confermaNo" type="button" data-en="Cancel">Annulla</button><button class="tasto distruttivo conferma" id="confermaSi" type="button" data-en="Revoke">Revoca</button></div>
+  <div class="fondo"><button class="tasto" id="confermaNo" type="button" data-en="Cancel"><span class="ico ico-18" data-ico="x"></span>Annulla</button><button class="tasto distruttivo conferma" id="confermaSi" type="button" data-en="Revoke"><span class="ico ico-18" data-ico="ban"></span>Revoca</button></div>
 </dialog>
 
-<script src="../condividi.js?v=2.0.24"></script>
-<script src="../app.js?v=2.0.24"></script>
+<script src="../condividi.js?v=2.0.25"></script>
+<script src="../app.js?v=2.0.25"></script>
 </body>
 </html>
