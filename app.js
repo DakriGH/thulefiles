@@ -545,9 +545,10 @@
     R.nome.textContent = nomeLink(L.elenco); R.r.title = L.elenco.map(f => f.nome).join("\n");
     R.sotto.textContent = no ? PAROLA_CHIUSA[no] : corre ? (inCorso(L) === 1 ? T("1 download in corso", "1 download running") : inCorso(L) + T(" download in corso", " downloads running")) : nFile(L.elenco.length) + " · " + scadeTra(L.c.scade);
     R.r.classList.toggle("chiusa", !!no); R.r.classList.toggle("scelta", sel === L.c.id); R.r.setAttribute("aria-selected", sel === L.c.id);
-    R.mini.className = "vl-mini " + statoLink(L).classe;
-    if (n > 0 && R.badge.hidden) { R.badge.hidden = false; R.badge.classList.add("salta"); }
-    R.badge.hidden = !n; if (n) numero(R.badge, n);
+    const sv = statoVivo(L); R.mini.className = "vl-mini " + sv.classe;
+    const chip = sv.classe === "richiesta" || sv.classe === "corre" || (sv.classe === "chiuso" && !!no);
+    if (chip && R.badge.textContent !== sv.testo) { R.badge.className = "chip-stato " + sv.classe + (sv.classe === "richiesta" ? " risalto" : ""); }
+    R.badge.hidden = !chip; R.badge.textContent = chip ? sv.testo : "";
     R.bar.classList.toggle("attiva", corre);
     const prima = R.mini.querySelector(".mini"), voluta = L.elenco[0] && L.elenco[0].anteprima;
     if (prima && (prima.tagName === "IMG") !== !!voluta) R.mini.replaceChild(miniatura(voluta, L.elenco[0] && L.elenco[0].nome), prima);
@@ -573,6 +574,19 @@
     ev.style.transform = "translateY(" + L.riga.r.offsetTop + "px)"; ev.style.height = L.riga.r.offsetHeight + "px";
     if (!ev.classList.contains("su")) { ev.classList.add("senza-moto"); ev.classList.add("su"); void ev.offsetWidth; ev.classList.remove("senza-moto"); }
   }
+  const statoVivo = L => {
+    const no = chiusa(L.c), n = inAttesa(L), corre = inCorso(L);
+    if (no === "revocato") return { classe: "chiuso", testo: T("Revocato", "Revoked") };
+    if (no === "scaduto") return { classe: "chiuso", testo: T("Scaduto", "Expired"), azione: T("Rinnova", "Renew"), fai: rinnova };
+    if (no === "esaurito") return { classe: "chiuso", testo: T("Limite raggiunto", "Limit reached"), azione: T("Aumenta limite", "Raise limit"), fai: aumenta };
+    if (n) return { classe: "richiesta", testo: T("Richiesta", "Request") + " " + n };
+    if (corre) return { classe: "corre", testo: corre + T(" in download", " downloading") };
+    return statoLink(L);
+  };
+  // Rinnova: la stessa durata da adesso (24 ore se era «Mai»); Aumenta limite: 1 → 5 → 20 → illimitati. Il link resta lo stesso
+  const rinnova = L => { const d = L.c.durata > 0 ? L.c.durata : 86400; L.c.durata = d; L.c.scade = Date.now() + d * 1000; riapriLink(L, T("rinnovato: ", "renewed: ") + scadeTra(L.c.scade)); };
+  const aumenta = L => { L.c.max = L.c.max < 5 ? 5 : L.c.max < 20 ? 20 : 0; riapriLink(L, T("download massimi: ", "max downloads: ") + (L.c.max || "∞")); };
+  const riapriLink = (L, cosa) => { L.tolta = false; L.salva(); L.annota(cosa); aggiornaLink(L); if (sel === L.c.id) disegnaDettaglio(L); };
   const statoLink = L => {
     const no = chiusa(L.c), si = L.attiva && L.attiva.inLinea();
     return no ? { classe: "chiuso", testo: PAROLA_CHIUSA[no] } : si ? { classe: "acceso", testo: "Online" } : L.attiva ? { classe: "offline", testo: "Offline" } : L.errore ? { classe: "offline", testo: T("Errore di rete", "Network error") } : { classe: "cerca", testo: T("Connessione", "Connecting") };
@@ -686,10 +700,14 @@
     if (!mini.firstChild || mini.dataset.k !== k) { mini.textContent = ""; mini.appendChild(miniatura(L.elenco[0] && L.elenco[0].anteprima, L.elenco[0] && L.elenco[0].nome)); mini.dataset.k = k; }
     const max = L.c.max > 0 ? L.c.max : "∞";
     $("dtSotto").textContent = misura(tot) + " · " + (no ? PAROLA_CHIUSA[no] : scadeTra(L.c.scade)) + " · " + L.c.scaricati + T(" di ", " of ") + max + " download" + (L.c.chiedere ? T(" · con conferma", " · with approval") : "");
-    const st = $("dtStato"); if (!st.classList.contains(s.classe)) { st.className = "stato-pillola " + s.classe; st.classList.add("cambia"); }
-    $("dtStatoTesto").textContent = s.testo;
-    numero($("dtContoFile"), L.elenco.length); numero($("dtContoChi"), L.persone.size);
+    const sv = statoVivo(L), st = $("dtStato");
+    if (!st.classList.contains(sv.classe)) st.className = "stato-pillola " + sv.classe + (sv.classe === "richiesta" ? " risalto" : "");
+    $("dtStatoTesto").textContent = sv.testo;
+    let az = $("dtAzione"); if (!az) { az = tasto("piccolo azione-stato", "refresh", ""); az.id = "dtAzione"; st.after(az); }
+    az.hidden = !sv.azione; if (sv.azione) { testoDi(az, sv.azione); az.onclick = () => sv.fai(L); }
+    numero($("dtContoFile"), L.elenco.length); numero($("dtContoChi"), Math.max(L.persone.size, L.c.scaricati));
     const n = inAttesa(L), b = $("dtBadge"); if (n && b.hidden) { b.hidden = false; b.classList.add("salta"); } b.hidden = !n; if (n) numero(b, n);
+    $("dtVuoto").textContent = L.c.scaricati ? T("Nessuno collegato adesso. Download già fatti: ", "Nobody connected now. Downloads so far: ") + L.c.scaricati + "." : T("Nessun download. I file partono da questo PC, che deve restare acceso.", "No downloads yet. Files are sent from this PC, so keep it on.");
     $("dtMaxSotto").textContent = T("Numero di destinatari. Usati: ", "Number of recipients. Used: ") + L.c.scaricati + ".";
     const f = $("dtFlusso"), corre = Array.from(L.persone.values()).filter(p => p.stato === "scarica");
     if (corre.length) { if (f.hidden) mostra(f); $("dtFlussoChi").textContent = corre.length === 1 ? corre[0].nome : corre.length + T(" persone", " people"); } else f.hidden = true;

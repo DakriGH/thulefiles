@@ -597,3 +597,25 @@ body.con-visore { overflow: hidden; }
 .vi-freccia { position: absolute; top: 50%; width: 40px; height: 56px; margin-top: -28px; padding: 0; justify-content: center; font-size: 28px; line-height: 1; background: var(--sup2); }
 .vi-prima { left: 12px; } .vi-dopo { right: 12px; }
 @media (max-width: 480px) { .vi-corpo { padding: 8px 8px 72px; } .vi-freccia { top: auto; bottom: 12px; margin-top: 0; } }
+
+/* ── stato vivo di ogni link: movimento solo dove ha un significato ── */
+.chip-stato { height: 20px; padding: 0 8px; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px; font: var(--grassetto) 11.5px var(--sans); white-space: nowrap; flex: none; }
+.chip-stato.richiesta { background: var(--ambra); color: #0f0f13; }
+.chip-stato.corre { background: var(--id-tenue); color: var(--id-ink); }
+.chip-stato.corre::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--id); animation: respira 1.4s ease-in-out infinite alternate !important; }
+.chip-stato.chiuso { background: var(--sup3); color: var(--tenue); }
+.voce-link.chiusa .vl-testi { opacity: .6; }
+.vl-mini.corre .pallino, .stato-pillola.corre .pallino { background: var(--id); animation: respira 1.4s ease-in-out infinite alternate !important; }
+.vl-mini.richiesta .pallino { background: var(--ambra); }
+.stato-pillola.richiesta { background: var(--ambra); color: #0f0f13; }
+.stato-pillola.richiesta .pallino { background: #0f0f13; }
+.stato-pillola.corre { color: var(--id-ink); background: var(--id-tenue); }
+@keyframes risalto { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ambra) 70%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.risalto { animation: risalto 700ms var(--curva) 1 !important; }
+.dt-testa { grid-template-columns: 40px minmax(0, 1fr) auto auto auto; }
+.dettaglio.chiuso .dt-mini, .dettaglio.chiuso .dt-nomi { opacity: .6; }
+.tasto.azione-stato { color: var(--id-ink); }
+@media (max-width: 480px) { .dt-testa { grid-template-columns: 40px minmax(0, 1fr) auto; } .dt-testa .azione-stato { grid-column: 2 / 4; grid-row: 2; justify-self: end; } }
+
+/* ── coerenza in Ricevi: gli stati positivi prendono il colore della modalità (errori rosso, attese ambra restano) ── */
+html[data-app="thule"].modo-ricevi { --verde: var(--accento); }
