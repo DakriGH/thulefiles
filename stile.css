@@ -1,4 +1,4 @@
-/* ThuleFiles: l'impaginazione della pagina sopra iris.css (impronta di Thule, sempre scuro). Una colonna, al massimo 640 px. */
+/* ThuleFiles: l'impaginazione della pagina sopra base.css (impronta di Thule, sempre scuro). Una colonna, al massimo 640 px. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--fondo); }
@@ -117,7 +117,7 @@ footer { color: var(--tenue); font-size: 12px; display: flex; flex-direction: co
 .persona .tasto:not(.principale):hover { background: color-mix(in srgb, var(--sup3), #fff 9%); }
 .stato .segno svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .persona .sotto span { color: var(--tenue); }
-/* piu' file per link, stati per file (28/11) */
+/* piu' file per link, stati per file */
 #scelti, #elencoFile { display: flex; flex-direction: column; gap: 6px; }
 .file-riga { min-height: 36px; display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 10px; padding: 4px 4px 4px 10px; background: var(--sup2); border-radius: var(--r-tasto); }
 .file-riga .nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--grassetto); }
@@ -132,3 +132,150 @@ footer { color: var(--tenue); font-size: 12px; display: flex; flex-direction: co
   .file-riga .stato-file { text-align: left; grid-column: 1; }
   .file-riga .tasto { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* ── chiarezza e movimento: passi, titoli, elenchi di piu' file, animazioni ── */
+.passi { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.passi li { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: var(--r-binario); background: var(--sup); color: var(--tenue);
+  font-size: 12.5px; white-space: nowrap; overflow: hidden; transition: background var(--t-pillola) var(--curva), color var(--t-pillola) var(--curva); }
+.passi .n { width: 20px; height: 20px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--sup3);
+  font: 700 11px var(--mono); transition: background var(--t-pillola) var(--curva), color var(--t-pillola) var(--curva), transform var(--t-pillola) var(--rimbalzo); }
+.passi li.ora { background: var(--id-tenue); color: var(--testo); font-weight: var(--grassetto); }
+.passi li.ora .n { background: var(--id); color: var(--id-testo); transform: scale(1.1); }
+.passi li.fatto .n { background: var(--sup3); color: var(--verde); }
+.titolo-riquadro { font: 700 16px/1.3 var(--titolo); margin: 0; display: flex; align-items: center; gap: 8px; }
+.titolo-riquadro.riuscito .ico { color: var(--verde); }
+.grande-riga { font-size: 13.5px; color: var(--testo); }
+.aiuto { color: var(--tenue); font-size: 12px; margin-top: -6px; }
+.vuoto { color: var(--tenue); display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.testa-elenco { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; font-weight: var(--grassetto); }
+.file-riga { position: relative; overflow: hidden; }
+.file-riga .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0; background: transparent; }
+.file-riga.finito { box-shadow: inset 3px 0 0 var(--verde); }
+.file-riga.errore { box-shadow: inset 3px 0 0 var(--rosso); }
+.persona .file-ora .num { color: var(--testo); }
+
+@keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes pulsa { 0%, 100% { box-shadow: inset 3px 0 0 var(--ambra), 0 0 0 0 color-mix(in srgb, var(--ambra) 0%, transparent); }
+                   50% { box-shadow: inset 3px 0 0 var(--ambra), 0 0 0 4px color-mix(in srgb, var(--ambra) 18%, transparent); } }
+@keyframes aurora { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes su-giu { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+.entra { animation: entra var(--t-vista) var(--curva) both; }
+.file-riga, .persona, .stato, .vuoto { animation: entra 220ms var(--curva) both; }
+.pop { animation: pop 460ms var(--rimbalzo) both; }
+.persona.in-attesa { animation: entra 220ms var(--curva) both, pulsa 1.6s ease-in-out 220ms infinite; }
+/* la luce aurora che scorre nelle barre mentre si lavora: il movimento di firma di Thule */
+.barra > div { position: relative; overflow: hidden; }
+.barra.attiva > div::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+  animation: aurora 1.6s linear infinite; }
+.rilascio .ico { transition: transform var(--t-pillola) var(--curva), color var(--t-pillola) var(--curva); }
+.rilascio:hover .ico { transform: translateY(-2px); color: var(--id-ink); }
+body.trascina .rilascio .ico { color: var(--id); animation: su-giu 500ms ease-in-out infinite alternate; }
+.giro.lento { animation-duration: 1.6s; }
+@media (max-width: 420px) { .passi li { font-size: 11.5px; padding: 0 6px; gap: 5px; } }
+
+/* ── la presenza: il pallino dice in diretta se l'altro PC c'e' ── */
+.presenza { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--r-tasto); background: var(--fondo); border: 1px solid var(--bordo);
+  transition: border-color var(--t-pillola) var(--curva), background var(--t-pillola) var(--curva); }
+.presenza #presenzaTesto, .presenza #inLineaTesto { font-weight: var(--grassetto); }
+.presenza .pallino { position: relative; flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--spento); }
+.presenza .pallino::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; opacity: 0; }
+.presenza.acceso { border-color: color-mix(in srgb, var(--verde) 35%, transparent); }
+.presenza.acceso .pallino { background: var(--verde); }
+.presenza.acceso .pallino::after { animation: onda 2s ease-out infinite; }
+.presenza.cerca .pallino { background: var(--ambra); animation: respira 1.2s ease-in-out infinite alternate; }
+.presenza.spento .pallino { background: var(--spento); }
+.presenza.offline, .presenza.chiuso { border-color: color-mix(in srgb, var(--rosso) 35%, transparent); }
+.presenza.offline .pallino, .presenza.chiuso .pallino { background: var(--rosso); }
+.presenza.cambia { animation: entra 220ms var(--curva) both; }
+@keyframes onda { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(3); opacity: 0; } }
+@keyframes respira { from { opacity: .35; } to { opacity: 1; } }
+.pannello .presenza { margin-bottom: 12px; }
+.attenzione { color: var(--ambra); }
+
+/* ── «Com'e' protetto» ── */
+.protezione summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: var(--grassetto); list-style: none; }
+.protezione summary::-webkit-details-marker { display: none; }
+.protezione summary::after { content: "›"; margin-left: auto; color: var(--tenue); transition: transform var(--t-pillola) var(--curva); }
+.protezione[open] summary::after { transform: rotate(90deg); }
+.protezione summary .ico { color: var(--verde); }
+.protezione ul { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.protezione li { color: var(--tenue); line-height: 1.5; padding-left: 14px; position: relative; }
+.protezione li::before { content: ""; position: absolute; left: 0; top: .6em; width: 5px; height: 5px; border-radius: 50%; background: var(--id); }
+.protezione li b { color: var(--testo); font-weight: var(--grassetto); }
+.protezione[open] ul { animation: entra 220ms var(--curva) both; }
+.protezione a { color: var(--id-ink); }
+
+/* ── il flusso: due PC e i pacchetti che corrono dall'uno all'altro mentre arrivano dati ── */
+.flusso { display: flex; align-items: center; gap: 14px; padding: 6px 2px 2px; }
+.flusso .pc { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; font-size: 11.5px; color: var(--tenue); }
+.flusso .pc .ico { color: var(--id); }
+.flusso .pista { position: relative; flex: 1; height: 2px; border-radius: 2px; background: var(--id-tenue); }
+.flusso .pista i { position: absolute; top: -3px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--id);
+  box-shadow: 0 0 10px var(--id); animation: viaggio 1.6s linear infinite; }
+.flusso .pista i:nth-child(2) { animation-delay: .4s; } .flusso .pista i:nth-child(3) { animation-delay: .8s; } .flusso .pista i:nth-child(4) { animation-delay: 1.2s; }
+@keyframes viaggio { 0% { left: 0; opacity: 0; transform: scale(.5); } 12% { opacity: 1; transform: scale(1); } 88% { opacity: 1; transform: scale(1); } 100% { left: calc(100% - 8px); opacity: 0; transform: scale(.5); } }
+.flusso.rotta .pista { background: color-mix(in srgb, var(--rosso) 40%, transparent); }
+.flusso.rotta .pista i { animation-play-state: paused; background: var(--spento); box-shadow: none; }
+.flusso.rotta .pc:last-child .ico { color: var(--spento); }
+.pannello .flusso { margin: 4px 0 8px; }
+
+/* ── trascinare ovunque: il velo a tutta pagina ── */
+.velo-rilascio { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none;
+  background: color-mix(in srgb, var(--fondo) 78%, transparent); backdrop-filter: blur(3px); animation: entra 160ms var(--curva) both; }
+.velo-rilascio .dentro { width: min(560px, 100%); height: min(320px, 70vh); border-radius: 16px; border: 2px dashed var(--id); background: var(--id-tenue);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--tenue); }
+.velo-rilascio b { color: var(--testo); font: var(--grassetto) 18px var(--titolo); }
+.velo-rilascio .ico { color: var(--id); animation: su-giu 500ms ease-in-out infinite alternate; }
+.velo-rilascio .ico svg { width: 40px; height: 40px; }
+.rilascio:focus-visible { outline: 2px solid var(--id); outline-offset: 2px; }
+#elencoFile .file-riga { cursor: default; }
+
+/* ── installata come app: niente barra del titolo di Windows, si trascina dalla testata ── */
+.testata .installa { margin-left: auto; align-self: center; }
+@media (display-mode: window-controls-overlay) {
+  body::before { content: ""; position: fixed; z-index: 60; left: env(titlebar-area-x, 0); top: env(titlebar-area-y, 0); width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 32px); -webkit-app-region: drag; app-region: drag; }
+  main { padding-top: env(titlebar-area-height, 32px); }
+}
+
+/* ── pagina corta: miniature, opzioni in una riga, una scheda per link ── */
+.file-riga { grid-template-columns: 32px 1fr auto auto auto; padding-left: 4px; }
+.mini { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; background: var(--sup3); display: inline-flex; align-items: center; justify-content: center; }
+.mini.tipo { font: 700 9px var(--mono); color: var(--tenue); letter-spacing: .02em; }
+#scelti .file-riga { grid-template-columns: 32px 1fr auto auto auto; }
+.opzioni summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; cursor: pointer; list-style: none; color: var(--tenue); }
+.opzioni summary::-webkit-details-marker { display: none; }
+.opzioni[open] summary .ink { visibility: hidden; }
+.opzioni[open] { display: flex; flex-direction: column; gap: 6px; }
+.opzioni[open] > .opzione { animation: entra 200ms var(--curva) both; }
+.carta { gap: 8px; }
+.carta-testa { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+.carta-fondo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.carta-fondo .registro { flex: 1; }
+.tasto.revoca { color: var(--rosso); }
+.presenza.mini { padding: 0; border: 0; background: none; align-items: center; gap: 8px; font-weight: var(--grassetto); }
+.presenza.mini .pallino { margin-top: 0; }
+.riga-azione { flex-direction: row; align-items: center; justify-content: space-between; }
+.riga-azione p { margin: 0; }
+.incolla { margin-top: 2px; }
+.forte { font-weight: var(--grassetto); }
+#condivisioni { display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 420px) {
+  .file-riga, #scelti .file-riga { grid-template-columns: 32px 1fr auto; }
+  .file-riga .mini { grid-row: 1 / span 2; }
+  .file-riga .stato-file { grid-column: 2; }
+  .file-riga .tasto { grid-column: 3; }
+}
+
+/* ── guida in tre passi, lista dei file del link, icone dei tasti ── */
+.guida { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11.5px; color: var(--tenue); }
+.guida b { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--id-tenue); color: var(--id-ink); font: 700 10.5px var(--mono); margin-left: 6px; }
+.guida b:first-child { margin-left: 0; }
+.file-lista { display: flex; flex-direction: column; gap: 4px; }
+.file-lista:empty { display: none; }
+.tasto.icona { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.tasto.icona svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tasto.icona:disabled { opacity: .35; }
+.aggiungi { align-self: flex-start; background: none; border: 0; padding: 0; height: 24px; font: var(--grassetto) 12.5px var(--sans); cursor: pointer; }
+#rigaNome .tasto.piatto { white-space: nowrap; }
+.testata img { flex: none; }

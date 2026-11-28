@@ -6,80 +6,119 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>ThuleFiles</title>
-<link rel="icon" href="thule.svg" type="image/svg+xml">
-<link rel="stylesheet" href="iris.css">
+<meta name="description" content="File da un PC all'altro, direttamente e cifrati. Apri il link nel browser e scarica: nessun server, nessun account, niente da installare.">
+<meta name="theme-color" content="#34d399">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ThuleFiles">
+<meta property="og:title" content="ThuleFiles · file da un PC all'altro">
+<meta property="og:description" content="Apri il link nel browser e scarica. I file arrivano direttamente dal PC di chi li manda, cifrati. Nessun server, nessun account.">
+<meta property="og:url" content="https://dakrigh.github.io/thulefiles/">
+<meta property="og:image" content="https://dakrigh.github.io/thulefiles/anteprima.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ThuleFiles: file da un PC all'altro. Cifrato, nessun server, nessun account.">
+<meta property="og:locale" content="it_IT">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icona.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icona-192.png">
+<link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="stile.css">
 </head>
 <body>
 <main>
   <header class="testata">
-    <img src="thule.svg" alt="" width="28" height="28">
-    <div><h1>ThuleFiles</h1><p>Manda un file dal tuo PC a un altro, senza caricarlo su un server.</p></div>
+    <img src="icona.svg" alt="" width="40" height="40">
+    <div><h1>ThuleFiles</h1><p>File da PC a PC, cifrati, senza server.</p></div>
+    <button class="tasto piatto piccolo installa" id="installa" type="button" hidden>Installa app</button>
   </header>
 
   <!-- MANDARE -->
   <section id="manda" hidden>
+    <div class="riquadro riga-azione" id="riprendi" hidden>
+      <p id="riprendiTesto"></p>
+      <button class="tasto principale" id="riprendiTasto" type="button">Riprendi</button>
+    </div>
+
     <div class="riquadro" id="prepara">
       <input type="file" id="file" multiple hidden>
-      <label class="rilascio" id="rilascio" for="file">
+      <label class="rilascio" id="rilascio" for="file" tabindex="0">
         <span class="ico ico-24" data-ico="file-import"></span>
-        <span>Trascina qui i file · o <span class="ink">sceglili</span></span>
+        <span class="grande-riga">Trascina qui file o cartelle</span>
+        <span class="tenue piccolo">oppure <span class="ink">sfoglia</span> · Ctrl+V per incollare</span>
+        <span class="guida"><b>1</b>Scegli i file<b>2</b>Copia il link<b>3</b>Chi lo apre scarica</span>
       </label>
+      <div class="testa-elenco" id="testaScelti" hidden><span id="sommarioScelti"></span><button class="tasto piatto piccolo" id="togliTutti" type="button">Svuota</button></div>
       <div id="scelti" hidden></div>
-      <label class="aggiungi ink" for="file" id="aggiungi" hidden>+ Aggiungi altri file</label>
-      <div class="opzione"><span class="etichetta">Scade dopo</span>
-        <div class="segmenti" id="durata"><span class="pillola"></span><button type="button" data-v="3600">1 ora</button><button type="button" data-v="86400" aria-pressed="true">24 ore</button><button type="button" data-v="604800">7 giorni</button><button type="button" data-v="0">Mai</button></div></div>
-      <div class="opzione"><span class="etichetta">Scaricamenti al massimo</span>
-        <div class="segmenti" id="massimo"><span class="pillola"></span><button type="button" data-v="1">1</button><button type="button" data-v="5" aria-pressed="true">5</button><button type="button" data-v="20">20</button><button type="button" data-v="0">Senza limite</button></div></div>
-      <div class="opzione"><label class="etichetta" for="chiediPrima">Chiedi prima di mandare</label><input class="interruttore" id="chiediPrima" type="checkbox"></div>
-      <div class="fondo"><button class="tasto principale" id="crea" type="button" disabled>Crea il link</button></div>
+      <label class="aggiungi ink" for="file" id="aggiungi" hidden>+ Aggiungi file</label>
+      <details class="opzioni">
+        <summary><span id="riassuntoOpzioni"></span><span class="ink">Modifica</span></summary>
+        <div class="opzione"><span class="etichetta">Scadenza</span>
+          <div class="segmenti" id="durata"><span class="pillola"></span><button type="button" data-v="3600">1 ora</button><button type="button" data-v="86400" aria-pressed="true">24 ore</button><button type="button" data-v="604800">7 giorni</button><button type="button" data-v="0">Mai</button></div></div>
+        <div class="opzione"><span class="etichetta">Download massimi</span>
+          <div class="segmenti" id="massimo"><span class="pillola"></span><button type="button" data-v="1">1</button><button type="button" data-v="5" aria-pressed="true">5</button><button type="button" data-v="20">20</button><button type="button" data-v="0">Illimitati</button></div></div>
+        <div class="opzione"><label class="etichetta" for="chiediPrima">Conferma ogni richiesta</label><input class="interruttore" id="chiediPrima" type="checkbox"></div>
+      </details>
+      <div class="fondo"><button class="tasto principale" id="crea" type="button" disabled>Crea link</button></div>
     </div>
 
-    <div class="riquadro" id="incolla">
-      <div class="titolo">Hai ricevuto un link?</div>
-      <div class="linea"><input class="campo largo" id="linkIncollato" type="text" autocomplete="off" spellcheck="false" placeholder="Incolla qui il link"><button class="tasto" id="apriLink" type="button">Apri</button></div>
-    </div>
+    <div class="testa-elenco" id="testaCondivisioni" hidden><span id="sommarioCondivisioni"></span><button class="tasto" id="nuovo" type="button">+ Nuovo link</button></div>
+    <div id="condivisioni"></div>
+    <template id="modelloCondivisione">
+      <article class="riquadro carta">
+        <div class="carta-testa"><span class="presenza mini cerca" data-r="inLinea"><span class="pallino"></span><span data-r="inLineaTesto">Connessione…</span></span><span class="tenue piccolo" data-r="titolo">Link copiato negli appunti</span></div>
+        <div class="linea"><input class="campo largo mono" data-r="link" type="text" readonly spellcheck="false" aria-label="Link"><button class="tasto" data-r="copia" type="button"><span class="ico ico-18" data-ico="copy"></span><span data-r="copiaTesto">Copia</span></button></div>
+        <p class="tenue piccolo" data-r="riassunto"></p>
+        <div class="file-lista" data-r="file"></div>
+        <button class="aggiungi ink" data-r="aggiungi" type="button">+ Aggiungi file a questo link</button>
+        <p class="attenzione piccolo" data-r="nonRicorda" hidden></p>
+        <div class="flusso" data-r="flusso" hidden aria-hidden="true"><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span>tu</span><span class="pista"><i></i><i></i><i></i><i></i></span><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span>destinatario</span></div>
+        <p class="vuoto" data-r="vuoto">Nessuno ha ancora aperto il link. Il download parte dal tuo PC: lascialo acceso.</p>
+        <div data-r="sezioni"></div>
+        <div class="carta-fondo"><details class="registro"><summary>Registro</summary><ol data-r="registro"></ol></details><button class="tasto piatto piccolo revoca" data-r="revoca" type="button">Revoca</button></div>
+      </article>
+    </template>
 
-    <div class="riquadro" id="condivisione" hidden>
-      <p class="riuscito"><span class="ico ico-16" data-ico="check"></span> Link creato e copiato negli appunti</p>
-      <div class="linea"><input class="campo largo mono" id="link" type="text" readonly spellcheck="false"><button class="tasto" id="copia" type="button"><span class="ico ico-18" data-ico="copy"></span><span id="copiaTesto">Copia</span></button></div>
-      <p class="tenue piccolo" id="riassuntoFile"></p>
-      <div class="avviso-forte"><span class="ico ico-18" data-ico="alert-triangle"></span><p><b>Tieni aperta questa pagina (o Thule acceso) finché non hanno scaricato.</b> I file passano direttamente dal tuo PC.</p></div>
-      <div class="fondo"><button class="tasto distruttivo" id="revoca" type="button">Revoca il link</button></div>
-    </div>
-
-    <div class="riquadro" id="pannello" hidden>
-      <div class="totale"><span class="titolo-sezione">Scaricamenti</span><span class="num grande" id="contoTotale">0 / 5</span></div>
-      <div class="barra"><div id="barraTotale"></div></div>
-      <p class="tenue piccolo" id="scadenza"></p>
-      <div id="sezioni"></div>
-      <details class="registro"><summary class="titolo-sezione">Registro</summary><ol id="registro"></ol></details>
-    </div>
+    <div class="linea incolla" id="incolla" hidden><input class="campo largo" id="linkIncollato" type="text" autocomplete="off" spellcheck="false" placeholder="Hai ricevuto un link? Incollalo qui" aria-label="Link ricevuto"><button class="tasto" id="apriLink" type="button">Apri</button></div>
   </section>
 
   <!-- RICEVERE -->
   <section id="ricevi" hidden>
     <div class="riquadro">
-      <label class="titolo" for="nome">Il tuo nome</label>
-      <input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="come ti vedrà chi manda">
-      <div class="fondo"><button class="tasto piatto" id="conThule" type="button" hidden>Apri con Thule</button><button class="tasto principale" id="chiedi" type="button">Chiedi il file</button></div>
+      <div class="presenza cerca" id="presenza" role="status" aria-live="polite"><span class="pallino"></span><div><div id="presenzaTesto" class="forte">Verifica del mittente…</div><div class="piccolo tenue" id="presenzaSotto" hidden></div></div></div>
+      <div class="linea" id="rigaNome"><input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="Il tuo nome (visibile al mittente)" aria-label="Il tuo nome"><button class="tasto piatto" id="conThule" type="button" hidden>Apri con Thule</button><button class="tasto principale" id="chiedi" type="button">Ricevi</button></div>
       <div class="stato" id="stato" hidden><span class="segno" id="statoSegno"></span><span id="statoTesto"></span><button class="tasto" id="statoGesto" type="button" hidden></button></div>
+      <div class="testa-elenco" id="testaElenco" hidden><span id="sommarioFile"></span><button class="tasto principale" id="tutti" type="button" hidden>Scarica tutto</button></div>
+      <div class="flusso" id="flussoRicevi" hidden aria-hidden="true"><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span>mittente</span><span class="pista"><i></i><i></i><i></i><i></i></span><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span>tu</span></div>
       <div id="elencoFile" hidden></div>
-      <div class="fondo"><button class="tasto principale" id="tutti" type="button" hidden>Scarica tutti</button></div>
+      <div id="totaleRicevi" hidden><div class="barra"><div id="barraTutti"></div></div><p class="tenue piccolo" id="testoTutti"></p></div>
     </div>
   </section>
 
-  <footer>
-    <p>Chi manda e chi riceve vedono l'IP l'uno dell'altro: il collegamento è diretto.</p>
-    <p>Il contatto passa da server MQTT pubblici di terzi, cifrato; il segreto dopo il # non lascia il browser.</p>
-    <p id="attribuzione" hidden>Paesi da <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a>, CC BY 4.0</p>
-  </footer>
+  <details class="protezione">
+    <summary><span class="ico ico-18" data-ico="lock"></span>Sicurezza</summary>
+    <ul>
+      <li><b>Nessun server conserva i file.</b> Passano direttamente dal PC del mittente a quello del destinatario.</li>
+      <li><b>Doppia cifratura.</b> Il canale (DTLS) e ogni blocco del file (AES-256-GCM). Senza il link completo i dati non sono leggibili.</li>
+      <li><b>La chiave è nel link, dopo il #.</b> Il browser non invia mai quella parte ad alcun server, nemmeno a questo sito.</li>
+      <li><b>Integrità verificata.</b> Ogni file ha un'impronta SHA-256: se un solo byte non corrisponde, il file viene scartato.</li>
+      <li><b>Segnalazione cifrata.</b> Per mettere in contatto i due PC si usano due broker pubblici (HiveMQ e Mosquitto): vedono solo messaggi cifrati, mai nomi o contenuti.</li>
+      <li><b>Controllo del mittente.</b> Scadenza, numero massimo di download, conferma di ogni richiesta, revoca in qualsiasi momento.</li>
+      <li><b>Memoria locale.</b> I link attivi restano salvati solo su questo dispositivo (chiave e riferimento ai file, mai copie), così riprendono dopo un riavvio. Revocati o scaduti, vengono eliminati.</li>
+      <li><b>Da sapere.</b> Come in una videochiamata, mittente e destinatario vedono l'indirizzo IP l'uno dell'altro.</li>
+      <li><b>Codice aperto.</b> <a href="https://github.com/DakriGH/thulefiles" rel="noopener noreferrer">github.com/DakriGH/thulefiles</a></li>
+    </ul>
+  </details>
+
+  <footer><p id="attribuzione" hidden>Paesi da <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a>, CC BY 4.0</p></footer>
 </main>
+
+<div class="velo-rilascio" id="veloRilascio" hidden><div class="dentro"><span class="ico ico-24" data-ico="file-import"></span><b>Rilascia per aggiungere</b><span>file e cartelle</span></div></div>
 
 <dialog id="conferma">
   <h2>Revocare il link?</h2>
-  <p>Chi sta scaricando si ferma subito.</p>
-  <div class="fondo"><button class="tasto" id="confermaNo" type="button">Annulla</button><button class="tasto distruttivo conferma" id="confermaSi" type="button">Revoca il link</button></div>
+  <p>I download in corso si interrompono e il link smette di funzionare.</p>
+  <div class="fondo"><button class="tasto" id="confermaNo" type="button">Annulla</button><button class="tasto distruttivo conferma" id="confermaSi" type="button">Revoca</button></div>
 </dialog>
 
 <script src="condividi.js"></script>

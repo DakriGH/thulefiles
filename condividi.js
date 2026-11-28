@@ -157,9 +157,14 @@
     };
     const broker = BROKER.map(u => new Mqtt(u, "tf" + hex(casuale(8)), suMessaggio, null));
     this.su = f => ascolta.push(f);
+    const collega = b => { b._apre = true; return b.apri().then(() => { if (!b._iscritto) { b.iscrivi(casella); b._iscritto = true; } return true; }).catch(e => { if (diagnosi) diagnosi("broker: " + e.message); return false; }).finally(() => { b._apre = false; }); };
+    let guardia = null;
+    this.inLinea = () => broker.some(b => b.connesso);
     this.apri = async () => {
       casella = base + id;
-      const tentativi = broker.map(b => b.apri().then(() => { b.iscrivi(casella); return true; }).catch(e => { if (diagnosi) diagnosi("broker: " + e.message); return false; }));
+      // un broker caduto (rete persa, PC in sospensione) si riapre da solo: chi manda resta raggiungibile
+      guardia = setInterval(() => { if (!chiuso) broker.forEach(b => { if (!b.connesso && !b._apre) collega(b); }); }, 10000);
+      const tentativi = broker.map(collega);
       // basta UNO collegato per partire; l'altro, se arriva, si aggiunge da solo
       const uno = await new Promise(ok => { let n = 0; tentativi.forEach(t => t.then(v => { if (v) ok(true); else if (++n === tentativi.length) ok(false); })); });
       if (!uno) throw new Error("nessun servizio di segnalazione raggiungibile");
@@ -173,7 +178,7 @@
       broker.forEach(b => { if (b.connesso) b.pubblica(base + dst, dati); });
     };
     this.stacca = () => { if (casella) broker.forEach(b => { if (b.connesso) b.disiscrivi(casella); }); };
-    this.chiudi = () => { chiuso = true; this.stacca(); broker.forEach(b => b.chiudi()); };
+    this.chiudi = () => { chiuso = true; if (guardia) clearInterval(guardia); this.stacca(); broker.forEach(b => b.chiudi()); };
   }
 
   // la connessione WebRTC con la segnalazione autenticata: ogni SDP e candidato porta l'HMAC (conn, tipo, contenuto)
@@ -233,10 +238,14 @@
   //        chiedi({req, nome, browser, ip}) -> Promise<bool>, evento(tipo, dati), manometti(bool, solo collaudo) }
   async function Mittente(opz) {
     const idB = deb64(opz.id), k = await chiavi(deb64(opz.segreto), idB);
-    const segnale = new Segnale(k.mittente, k), conn = {}, inAnticipo = {}, fermati = new Set();
+    const segnale = new Segnale(k.mittente, k), conn = {}, inAnticipo = {}, fermati = new Set(), avvio = Date.now();
     segnale.su(async m => {
       const p = m.payload || {};
-      if (m.type === "OFFER") {
+      if (m.type === "PING") {
+        if (typeof p.nonce !== "string" || p.nonce.length > 40 || !(await macGiusto(k, p.mac, "ping", p.nonce))) return;
+        const no = opz.valida() || "";
+        segnale.manda("PONG", m.src, { nonce: p.nonce, da: avvio, no, mac: await mac(k, "pong", p.nonce, avvio, no) });
+      } else if (m.type === "OFFER") {
         if (!p.conn || conn[p.conn] || !(await macGiusto(k, p.mac, "offerta", p.conn, p.sdp))) { opz.evento("ignorata", { motivo: "offerta senza la firma giusta" }); return; }
         const pc = nuovaConnessione(k, segnale, m.src, p.conn, false); conn[p.conn] = pc;
         pc._pendenti = (inAnticipo[p.conn] || []).map(x => x.c); delete inAnticipo[p.conn];   // candidati arrivati prima dell'offerta (gia' verificati)
@@ -259,17 +268,17 @@
       const chi = await prossimo(dc);
       if (chi.t !== "chi" || !(await macGiusto(k, chi.mac, "R", nS, ciao.nR))) { dc.send(JSON.stringify({ t: "no", perche: "segreto" })); throw new Error("stretta di mano fallita: segreto sbagliato"); }
       const dati = await decifraJson(k, chi.dati, "chi|" + nS);
-      const nome = String(dati.nome || "").slice(0, 60) || "(senza nome)", browser = String(dati.browser || "").slice(0, 200);
+      const nome = String(dati.nome || "").slice(0, 60) || "(senza nome)", browser = String(dati.browser || "").slice(0, 200), sessione = String(dati.sessione || "").slice(0, 40);
       let no = opz.valida();
       if (no) { dc.send(JSON.stringify({ t: "no", perche: no })); opz.evento("negata", { req, nome, perche: no }); return; }
       const ip = await indirizzo(pc);
       // «Chiedi prima di mandare»: se c'e' chiedi, decide chi manda; altrimenti si accetta da soli (dentro scadenza e massimo)
-      const si = await (opz.chiedi ? opz.chiedi({ req, nome, browser, ip }) : opz.accetta({ req, nome, browser, ip }));
+      const si = await (opz.chiedi ? opz.chiedi({ req, nome, browser, ip, sessione }) : opz.accetta({ req, nome, browser, ip, sessione }));
       no = opz.valida();
       if (no === "esaurito") no = null;      // lo scaricamento appena accettato conta gia' nel numero: qui contano solo revoca e scadenza
       if (!si || no) { dc.send(JSON.stringify({ t: "no", perche: no || "rifiutato" })); opz.evento("negata", { req, nome, perche: no || "rifiutato" }); return; }
       const files = opz.files;
-      dc.send(JSON.stringify({ t: "si", manifesto: await cifraJson(k, { files: files.map(f => ({ nome: f.nome, misura: f.misura, sha256: f.sha256, totale: Math.max(1, Math.ceil(f.misura / PEZZO)) })), pezzo: PEZZO }, "manifesto|" + nS) }));
+      dc.send(JSON.stringify({ t: "si", manifesto: await cifraJson(k, { files: files.map(f => ({ nome: f.nome, misura: f.misura, sha256: f.sha256, totale: Math.max(1, Math.ceil(f.misura / PEZZO)), anteprima: typeof f.anteprima === "string" && f.anteprima.length < 40000 ? f.anteprima : undefined })), pezzo: PEZZO }, "manifesto|" + nS) }));
       // chi riceve chiede un file alla volta («via», indice) finche' non dice «basta»; ogni file ha il suo prefisso casuale (nonce mai ripetuti)
       for (;;) {
         const via = await prossimo(dc);
@@ -299,7 +308,7 @@
     if (!opz.files) opz.files = [{ nome: opz.nome, misura: opz.misura, sha256: opz.sha256, leggi: opz.leggi }];   // un file solo (il collaudo di Thule)
     if (!opz.accetta) opz.accetta = async () => true;
     await segnale.apri();
-    return { interrompi: req => { fermati.add(req); }, chiudi: () => { segnale.chiudi(); Object.keys(conn).forEach(c => { try { conn[c].close(); } catch (e) {} }); }, nome: k.mittente };
+    return { inLinea: () => segnale.inLinea(), interrompi: req => { fermati.add(req); }, chiudi: () => { segnale.chiudi(); Object.keys(conn).forEach(c => { try { conn[c].close(); } catch (e) {} }); }, nome: k.mittente };
   }
 
   // ================= chi RICEVE (la pagina, o Thule): opz: { link, nome, stato(testo, tipo), elenco(m) (l'elenco dei file arrivato),
@@ -308,7 +317,7 @@
   async function Ricevente(opz) {
     const L = leggiLink(opz.link), k = await chiavi(L.segreto, L.idB);
     const io = "thule-r-" + hex(casuale(12)), conn = b64(casuale(12));
-    const segnale = new Segnale(io, k);
+    const segnale = new Segnale(io, k); let corrente = null;
     opz.stato("Mi collego al servizio di segnalazione…", "info");
     await segnale.apri();
     const pc = nuovaConnessione(k, segnale, k.mittente, conn, true);
@@ -334,7 +343,7 @@
       const sfida = await prossimo(dc);
       if (sfida.t === "no") return { ok: false, perche: sfida.perche };
       if (sfida.t !== "sfida" || !(await macGiusto(k, sfida.mac, "S", nR, sfida.nS))) return { ok: false, perche: "il mittente non conosce il segreto" };
-      dc.send(JSON.stringify({ t: "chi", mac: await mac(k, "R", sfida.nS, nR), dati: await cifraJson(k, { nome: opz.nome, browser: navigator.userAgent }, "chi|" + sfida.nS) }));
+      dc.send(JSON.stringify({ t: "chi", mac: await mac(k, "R", sfida.nS, nR), dati: await cifraJson(k, { nome: opz.nome, browser: navigator.userAgent, sessione: opz.sessione || "" }, "chi|" + sfida.nS) }));
       opz.stato("In attesa che chi manda accetti la tua richiesta…", "attesa");
       const r = await prossimo(dc);
       if (r.t === "no") return { ok: false, perche: r.perche };
@@ -344,13 +353,14 @@
       if (opz.elenco) opz.elenco(m);
       let prossimoFile = opz.prossimoFile;
       if (!prossimoFile) { let fatto = false; prossimoFile = async () => { if (fatto) return null; fatto = true; const s = await opz.manifesto(Object.assign({ pezzo: m.pezzo }, m.files[0])); return s ? { indice: 0, scrittore: s } : null; }; }
-      let tuttiOk = true, ultimoSha = "", uno = 0;
+      let tuttiOk = true, ultimoSha = "", uno = 0; corrente = null;
       for (;;) {
         let scelta;
         try { scelta = await prossimoFile(m); } catch (e) { scelta = null; }
         if (!scelta) break;
         const ind = scelta.indice, f = m.files[ind], scr = scelta.scrittore;
         if (!f || !scr) break;
+        corrente = { ind, scr };
         dc.send(JSON.stringify({ t: "via", indice: ind }));
         const testa = await prossimo(dc);
         if (testa.t === "no") { if (scr.annulla) await scr.annulla(); return { ok: false, perche: testa.perche }; }
@@ -370,6 +380,7 @@
         const h = sha.fine(), ok = fine.t === "fine" && h === String(f.sha256).toLowerCase();
         if (ok) await scr.chiudi(); else if (scr.annulla) await scr.annulla();
         dc.send(JSON.stringify({ t: "ricevuto", ok, sha: h }));
+        corrente = null;
         if (opz.esitoFile) opz.esitoFile(ind, ok, h, ok ? "" : "manomesso");
         tuttiOk = tuttiOk && ok; ultimoSha = h; uno++;
       }
@@ -377,8 +388,38 @@
       await attendi(300); dc.close(); pc.close();
       if (!uno) return { ok: false, perche: "annullato" };
       return tuttiOk ? { ok: true, sha: ultimoSha, manifesto: m } : { ok: false, perche: "manomesso", sha: ultimoSha };
-    } catch (e) { try { pc.close(); } catch (x) {} return { ok: false, perche: e.message }; }
+    } catch (e) {
+      // il collegamento e' caduto a meta': il file in corso si scarta (si riprende da capo), quelli finiti restano
+      if (corrente) { try { if (corrente.scr.annulla) await corrente.scr.annulla(); } catch (x) {} if (opz.esitoFile) opz.esitoFile(corrente.ind, false, "", "caduto"); }
+      try { pc.close(); } catch (x) {}
+      return { ok: false, perche: e.message === "collegamento chiuso" ? "caduto" : e.message };
+    }
   }
 
-  glob.ThuleCondividi = { Mittente, Ricevente, leggiLink, faiLink, b64, deb64, casuale, Sha256, VERSIONE, diagnosi: f => { diagnosi = f; } };
+  // ================= «e' acceso?»: chi ha il link chiede ogni 8 s «ci sei?»; chi manda risponde firmato. cb({ acceso, da, no, rete })
+  //   acceso: risposto entro 5 s · da: da quando condivide · no: "scaduto"/"revocato"/"esaurito" se il link non vale piu' · rete: false = siamo noi senza rete
+  async function Presenza(link, cb) {
+    const L = leggiLink(link), k = await chiavi(L.segreto, L.idB);
+    const segnale = new Segnale("thule-p-" + hex(casuale(12)), k);
+    let chiuso = false, attesa = null;
+    segnale.su(async m => {
+      const p = m.payload || {};
+      if (m.type !== "PONG" || !attesa || p.nonce !== attesa || typeof p.da !== "number") return;
+      if (!(await macGiusto(k, p.mac, "pong", p.nonce, p.da, p.no || ""))) return;
+      attesa = null; cb({ acceso: true, da: p.da, no: p.no || null, rete: true });
+    });
+    try { await segnale.apri(); } catch (e) { cb({ acceso: false, rete: false }); }
+    const giro = async () => {
+      if (chiuso) return;
+      if (!segnale.inLinea()) { cb({ acceso: false, rete: false }); return; }
+      const n = b64(casuale(12)); attesa = n;
+      segnale.manda("PING", k.mittente, { nonce: n, mac: await mac(k, "ping", n) });
+      await attendi(5000);
+      if (!chiuso && attesa === n) { attesa = null; cb({ acceso: false, rete: segnale.inLinea() }); }
+    };
+    giro(); const t = setInterval(giro, 8000);
+    return { chiudi: () => { chiuso = true; clearInterval(t); segnale.chiudi(); } };
+  }
+
+  glob.ThuleCondividi = { Mittente, Ricevente, Presenza, leggiLink, faiLink, b64, deb64, casuale, Sha256, VERSIONE, diagnosi: f => { diagnosi = f; } };
 })(typeof window !== "undefined" ? window : self);
