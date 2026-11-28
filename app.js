@@ -265,22 +265,25 @@
 
   // dove scrivere il file ricevuto, senza tenerlo in memoria: 1) scrittura diretta su disco (Chromium), 2) il nostro service worker
   // che fa da flusso di scaricamento, 3) solo per file piccoli, in memoria
+  // il tipo MIME dall'estensione: la finestra «Salva» e il salvataggio di riserva tengono cosi' l'estensione originale
+  const TIPI = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", svg: "image/svg+xml", bmp: "image/bmp", tif: "image/tiff", tiff: "image/tiff", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac", pdf: "application/pdf", zip: "application/zip", txt: "text/plain", json: "application/json", psd: "image/vnd.adobe.photoshop" };
+  const tipoDi = nome => TIPI[((/\.([A-Za-z0-9]{1,10})$/.exec(nome) || [])[1] || "").toLowerCase()] || "application/octet-stream";
   async function apriScrittore(m) {
     if (window.showSaveFilePicker) {
       const nome = m.nome.split("/").pop(), est = (/\.([A-Za-z0-9]{1,10})$/.exec(nome) || [])[1];
-      const h = await window.showSaveFilePicker(est ? { suggestedName: nome, types: [{ description: est.toUpperCase(), accept: { "application/octet-stream": ["." + est] } }] } : { suggestedName: nome });
+      const h = await window.showSaveFilePicker(est ? { suggestedName: nome, types: [{ description: est.toUpperCase(), accept: { [tipoDi(nome)]: ["." + est] } }] } : { suggestedName: nome });
       const w = await h.createWritable();
       return { scrivi: u => w.write(u), chiudi: () => w.close(), annulla: () => w.abort() };
     }
     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
       const canale = new MessageChannel(), id = C.b64(C.casuale(12));
-      await new Promise(ok => { canale.port1.onmessage = e => { if (e.data === "pronto") ok(); }; navigator.serviceWorker.controller.postMessage({ tipo: "nuovo", id, nome: m.nome, misura: m.misura }, [canale.port2]); });
+      await new Promise(ok => { canale.port1.onmessage = e => { if (e.data === "pronto") ok(); }; navigator.serviceWorker.controller.postMessage({ tipo: "nuovo", id, nome: m.nome.split("/").pop(), misura: m.misura }, [canale.port2]); });
       const f = document.createElement("iframe"); f.hidden = true; f.src = "scarica/" + id; document.body.appendChild(f);
       return { scrivi: async u => canale.port1.postMessage(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength)), chiudi: async () => canale.port1.postMessage("fine"), annulla: async () => canale.port1.postMessage("annulla") };
     }
     if (m.misura > 500 * 1048576) throw new Error("questo browser non sa salvare file così grandi: prova con Chrome o Edge");
     const pezzi = [];
-    return { scrivi: async u => pezzi.push(u.slice()), chiudi: async () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(pezzi)); a.download = m.nome; a.click(); }, annulla: async () => { pezzi.length = 0; } };
+    return { scrivi: async u => pezzi.push(u.slice()), chiudi: async () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(pezzi, { type: tipoDi(m.nome) })); a.download = m.nome.split("/").pop(); a.click(); }, annulla: async () => { pezzi.length = 0; } };
   }
 
   // ================= MANDARE
