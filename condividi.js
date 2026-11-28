@@ -233,7 +233,7 @@
   //        chiedi({req, nome, browser, ip}) -> Promise<bool>, evento(tipo, dati), manometti(bool, solo collaudo) }
   async function Mittente(opz) {
     const idB = deb64(opz.id), k = await chiavi(deb64(opz.segreto), idB);
-    const segnale = new Segnale(k.mittente, k), conn = {}, inAnticipo = {};
+    const segnale = new Segnale(k.mittente, k), conn = {}, inAnticipo = {}, fermati = new Set();
     segnale.su(async m => {
       const p = m.payload || {};
       if (m.type === "OFFER") {
@@ -271,17 +271,18 @@
       dc.send(JSON.stringify({ t: "si", manifesto: await cifraJson(k, { nome: opz.nome, misura: opz.misura, sha256: opz.sha256, pezzo: PEZZO, totale: tot, prefisso: b64(prefisso) }, "manifesto|" + nS) }));
       const via = await prossimo(dc);     // chi riceve ha scelto dove salvare (il browser lo chiede solo dopo un clic)
       if (via.t !== "via") { opz.evento("negata", { req, nome, perche: "annullato da chi riceve" }); return; }
-      opz.evento("inizio", { req, nome });
+      opz.evento("inizio", { req, nome, misura: opz.misura });
       const BLOCCO = 64; // pezzi letti da Thule in una volta (4 MiB)
       for (let i = 0; i < tot; i += BLOCCO) {
         const fine = Math.min(tot, i + BLOCCO), dati = await opz.leggi(i * PEZZO, Math.min(opz.misura, fine * PEZZO));
         for (let j = i; j < fine; j++) {
           if (opz.valida() === "revocato") { dc.send(JSON.stringify({ t: "no", perche: "revocato" })); throw new Error("revocato durante lo scaricamento"); }
+          if (fermati.has(req)) { fermati.delete(req); dc.send(JSON.stringify({ t: "no", perche: "interrotto" })); await attendi(200); throw new Error("interrotto da chi manda"); }
           const pt = dati.subarray((j - i) * PEZZO, Math.min(dati.length, (j - i + 1) * PEZZO));
           const ct = new Uint8Array(await cs.encrypt({ name: "AES-GCM", iv: nonce(prefisso, j), additionalData: adPezzo(opz.id, j, tot) }, k.enc, pt));
           if (opz.manometti && opz.manometti() && j === 0) ct[ct.length >> 1] ^= 1;     // solo collaudo: un pezzo cambiato in viaggio
           await svuota(dc); dc.send(ct);
-          if (j % 32 === 0 || j === tot - 1) opz.evento("avanzamento", { req, fatti: j + 1, totale: tot });
+          if (j % 16 === 0 || j === tot - 1) opz.evento("avanzamento", { req, fatti: j + 1, totale: tot, byte: Math.min(opz.misura, (j + 1) * PEZZO), misura: opz.misura });
         }
       }
       dc.send(JSON.stringify({ t: "fine" }));
@@ -289,7 +290,7 @@
       opz.evento("finito", { req, nome, ok: !!(esito && esito.t === "ricevuto" && esito.ok), sha: esito && esito.sha });
     }
     await segnale.apri();
-    return { chiudi: () => { segnale.chiudi(); Object.keys(conn).forEach(c => { try { conn[c].close(); } catch (e) {} }); }, nome: k.mittente };
+    return { interrompi: req => { fermati.add(req); }, chiudi: () => { segnale.chiudi(); Object.keys(conn).forEach(c => { try { conn[c].close(); } catch (e) {} }); }, nome: k.mittente };
   }
 
   // ================= chi RICEVE (la pagina, o Thule): opz: { link, nome, stato(testo, tipo), manifesto(m) -> Promise<scrittore{scrivi(u8), chiudi()}>,

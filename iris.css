@@ -1,0 +1,146 @@
+/* Iris: la base comune dell'aspetto (colori, caratteri, misure, componenti). Si sceglie l'impronta con data-app sul <html>. */
+
+:root {
+  color-scheme: dark;
+
+  /* 3.1 i neutri: freddi, con una punta di viola */
+  --fondo: #0f0f13;        /* cornice, tela, spazio fra i riquadri */
+  --laterale: #15151b;     /* pannelli laterali fermi */
+  --sup: #1c1c23;          /* riquadri, menu, finestrelle */
+  --sup2: #26262f;         /* tasti, campi, binario dei segmenti */
+  --sup3: #34343f;         /* sotto il mouse, premuto, binari, fumetto */
+  --bordo: #2e2e38;
+  --griglia: #22222a;
+
+  /* 3.2 il testo (Spento solo per cose disattivate e decorazioni: sul Fondo fa 2,9) */
+  --testo: #ececf2;
+  --tenue: #9c9cad;
+  --etichetta: #848494;  /* etichette di cornice, solo su fondo, laterale e sup */
+  --spento: #5c5c6a;
+  --sul-pieno-chiaro: #ffffff;   /* il bianco sui pieni è bianco puro */
+  --sul-pieno-scuro: #0f0f13;
+
+  /* 3.3 gli stati: sempre con un segno o una parola */
+  --rosso: #f44854;
+  --verde: #4cd28c;
+  --ambra: #faba50;
+
+  /* 2.1 l'impronta: di partenza quella di Atlas; data-app la cambia */
+  --id: #2a91f7;
+  --id-chiaro: #61aafb;
+  --id-ink: #9ac8fe;
+  --id-tenue: #0e2743;
+  --id-testo: var(--sul-pieno-chiaro);   /* che testo va sopra il pieno (2.3) */
+
+  /* 3.4 i caratteri di Windows 11, coi ripieghi */
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --titolo: "Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --grassetto: 600;
+
+  /* 3.5 le misure: griglia di 4, gradini 20 24 28 32 36 */
+  --h-min: 20px; --h-piccolo: 24px; --h-riga: 28px; --h-tasto: 28px; --h-barra: 36px;
+  --spazio-1: 4px; --spazio-2: 8px; --spazio-3: 12px; --spazio-4: 16px;
+
+  /* 3.6 gli angoli */
+  --r-casella: 4px; --r-pillola: 6px; --r-tasto: 7px; --r-binario: 8px; --r-menu: 10px; --r-riquadro: 12px; --r-finestrella: 14px;
+
+  /* 3.7 luce e profondità */
+  --filo-riquadro: inset 0 0 0 1px rgba(255, 255, 255, .04);
+  --filo-luce: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --ombra-pop: 0 12px 32px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .07);
+  --ombra-dlg: 0 24px 64px rgba(0, 0, 0, .65), 0 0 0 1px rgba(255, 255, 255, .08);
+  --velo: rgba(0, 0, 0, .55);
+
+  /* 3.8 il movimento */
+  --t-valore: 120ms;     /* C#: k 0,30 */
+  --t-pillola: 180ms;    /* C#: k 0,26 e 0,22 */
+  --t-vista: 260ms;      /* C#: dissolvenza 210 ms */
+  --curva: cubic-bezier(.2, .8, .2, 1);
+  --curva-uscita: cubic-bezier(.4, 0, 1, 1);
+  --rimbalzo: cubic-bezier(.3, 1.4, .5, 1);
+}
+
+/* le impronte (2.1) */
+[data-app="atlas"] { --id: #2a91f7; --id-chiaro: #61aafb; --id-ink: #9ac8fe; --id-tenue: #0e2743; --id-testo: #ffffff; }
+[data-app="lyra"]  { --id: #8a6cff; --id-chiaro: #9a88fe; --id-ink: #c1bbfe; --id-tenue: #261f46; --id-testo: #ffffff;
+                     --turchese: #46e1d2; --magenta: #eb60dc; --magenta-pieno: #dd5acf; }
+[data-app="thule"] { --id: #34d399; --id-chiaro: #6de3b0; --id-ink: #96d4b6; --id-tenue: #082e1f; --id-testo: #0f0f13; }
+/* la densità comoda (Lyra, Thule): tasti e segmenti a 32 */
+[data-densita="comoda"] { --h-tasto: 32px; }
+
+/* la base */
+html { background: var(--fondo); color: var(--testo); font: 13px/1.38 var(--sans); -webkit-font-smoothing: antialiased; }
+.num, kbd, code { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* tasto (cap. 4) */
+.tasto {
+  height: var(--h-tasto); padding: 0 12px; border: 0; border-radius: var(--r-tasto);
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--sup2); color: var(--tenue); font: var(--grassetto) 13px var(--sans); cursor: pointer;
+  transition: background var(--t-pillola) var(--curva), color var(--t-pillola) var(--curva), transform var(--t-valore) var(--curva), box-shadow var(--t-pillola) var(--curva);
+}
+.tasto:hover { background: color-mix(in srgb, var(--sup2), #fff 9%); color: var(--testo); }
+.tasto:active { background: color-mix(in srgb, var(--sup2), #000 20%); transform: scale(.97); }
+.tasto:disabled { background: color-mix(in srgb, var(--sup2), var(--fondo) 50%); color: var(--spento); cursor: default; transform: none; }
+.tasto.principale { background: linear-gradient(color-mix(in srgb, var(--id), #fff 12%), var(--id)); color: var(--id-testo); box-shadow: var(--filo-luce); }
+.tasto.principale:hover { background: linear-gradient(color-mix(in srgb, var(--id), #fff 20%), color-mix(in srgb, var(--id), #fff 9%)); }
+.tasto.acceso { background: color-mix(in srgb, var(--sup2), var(--id) 90%); color: #fff; box-shadow: 0 0 0 2px color-mix(in srgb, var(--id) 18%, transparent); }
+.tasto.distruttivo { color: var(--rosso); }
+.tasto.distruttivo.conferma { background: var(--rosso); color: #fff; }
+
+/* segmenti: la scelta è una pillola piena che scorre */
+.segmenti { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: var(--h-tasto); padding: 3px; gap: 0;
+  background: var(--sup2); border-radius: var(--r-binario); }
+.segmenti > button { position: relative; z-index: 1; border: 0; background: none; border-radius: var(--r-pillola); padding: 0 12px;
+  color: var(--tenue); font: 400 12.5px var(--sans); cursor: pointer; transition: color var(--t-pillola) var(--curva), background var(--t-valore) var(--curva); }
+.segmenti > button:hover { background: var(--sup3); color: var(--testo); }
+.segmenti > button[aria-pressed="true"] { color: var(--id-testo); font-weight: var(--grassetto); background: none; }
+/* le voci sono larghe uguali: la pillola è larga una voce e scorre con transform (--i = la voce scelta, --n = quante sono) */
+.segmenti > .pillola { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n, 2));
+  border-radius: var(--r-pillola); background: linear-gradient(color-mix(in srgb, var(--id), #fff 12%), var(--id));
+  transform: translateX(calc(var(--i, 0) * 100%)); transition: transform var(--t-pillola) var(--curva); }
+
+/* campo */
+.campo { height: var(--h-riga); padding: 0 10px; border: 0; border-radius: var(--r-tasto); background: var(--sup2); color: var(--testo); font: 12.5px var(--sans); }
+.campo::placeholder { color: var(--tenue); }
+
+/* interruttore e casella */
+.interruttore { appearance: none; width: 28px; height: 16px; border-radius: 8px; background: var(--sup3); position: relative; cursor: pointer; transition: background var(--t-pillola) var(--curva); }
+.interruttore::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--testo); transition: transform var(--t-pillola) var(--curva); }
+.interruttore:checked { background: var(--id); }
+.interruttore:checked::after { transform: translateX(12px); background: var(--id-testo); }
+
+/* riquadro, menu, fumetto */
+.riquadro { background: var(--sup); border-radius: var(--r-riquadro); box-shadow: var(--filo-riquadro); padding: 12px; }
+.riquadro > .titolo { font: var(--grassetto) 11.5px var(--sans); color: var(--tenue); margin: -2px 0 10px; }
+.menu { background: var(--sup); border-radius: var(--r-menu); box-shadow: var(--ombra-pop); padding: 4px; min-width: 240px; }
+.menu > .voce { height: var(--h-riga); padding: 0 10px; border-radius: var(--r-tasto); display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.menu > .voce:hover { background: var(--sup3); }
+.menu > .voce kbd { margin-left: auto; color: var(--tenue); font-size: 11px; font-weight: 400; }
+.menu > hr { border: 0; border-top: 1px solid var(--bordo); margin: 4px 6px; }
+.fumetto { background: var(--sup3); border-radius: var(--r-menu); padding: 7px 11px; max-width: 300px; font-size: 12.5px; box-shadow: var(--ombra-pop); }
+.fumetto > .come { color: var(--tenue); }
+
+/* 3.10 il fuoco: solo da tastiera, 2 px del colore chiaro, staccato di 2 */
+:focus-visible { outline: 2px solid var(--id-chiaro); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+
+/* 3.8 riduci le animazioni: niente spostamenti, i cambi di colore restano brevi */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-property: color, background-color, border-color, opacity, box-shadow !important; transition-duration: 120ms !important; }
+  .segmenti > .pillola { transition: none !important; }
+}
+
+/* ── Aggiornamenti (cap. 6.4, 27/11/2026): uguali in tutte le app ── */
+.agg-pronto { display: inline-flex; align-items: center; gap: 8px; height: var(--h-piccolo); padding: 0 3px 0 10px; border-radius: 12px;
+  background: var(--id-tenue); color: var(--testo); font: 12.5px var(--sans); white-space: nowrap; }
+.agg-pronto::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--id); }
+.agg-pronto .num { font-weight: 400; }
+.agg-pronto .tasto.principale { height: 18px; padding: 0 9px; border-radius: 9px; font-size: 12px; }
+.agg-pronto .chiudi { display: none; }
+.agg-pronto:hover .chiudi { display: inline-flex; }
+.avviso-ritorno { display: flex; align-items: center; gap: 10px; height: var(--h-barra); padding: 0 6px 0 12px; border-radius: var(--r-binario);
+  background: var(--sup3); box-shadow: var(--ombra-pop); font-size: 13px; }
+.avviso-ritorno::before { content: "▲"; color: var(--ambra); font-size: 11px; }
+.avviso-ritorno b { font-weight: var(--grassetto); }

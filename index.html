@@ -1,69 +1,91 @@
 <!doctype html>
-<html lang="it">
+<html lang="it" data-app="thule" data-densita="comoda">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>ThuleFiles</title>
+<link rel="icon" href="thule.svg" type="image/svg+xml">
+<link rel="stylesheet" href="iris.css">
 <link rel="stylesheet" href="stile.css">
 </head>
 <body>
 <main>
-  <header>
-    <h1>ThuleFiles</h1>
-    <p class="sotto">Mandare un file da un computer all'altro, direttamente, di qualunque misura.</p>
+  <header class="testata">
+    <img src="thule.svg" alt="" width="28" height="28">
+    <div><h1>ThuleFiles</h1><p>Manda un file dal tuo PC a un altro, senza caricarlo su un server.</p></div>
   </header>
 
   <!-- MANDARE -->
   <section id="manda" hidden>
-    <div class="riquadro">
-      <div class="riga"><span class="etichetta">File</span><label class="tasto" for="file">Scegli un file…</label><input type="file" id="file" hidden></div>
-      <p id="scelto" class="tenue">nessuno: sceglilo o trascinalo qui</p>
-      <div class="riga"><span class="etichetta">Scade dopo</span>
-        <div class="segmenti" id="durata"><button data-v="3600" type="button">1 ora</button><button data-v="86400" type="button" class="scelto">24 ore</button><button data-v="604800" type="button">7 giorni</button></div></div>
-      <div class="riga"><span class="etichetta">Scaricamenti al massimo</span>
-        <div class="segmenti" id="massimo"><button data-v="1" type="button">1</button><button data-v="5" type="button" class="scelto">5</button><button data-v="20" type="button">20</button></div></div>
-      <div class="azioni"><button id="crea" class="primario" type="button" disabled>Crea il link</button></div>
+    <div class="riquadro" id="prepara">
+      <input type="file" id="file" hidden>
+      <label class="rilascio" id="rilascio" for="file">
+        <span class="ico ico-24" data-ico="file-import"></span>
+        <span>Trascina qui un file · o <span class="ink">sceglilo</span></span>
+      </label>
+      <div class="scelto" id="scelto" hidden>
+        <span class="ico ico-18" data-ico="file-import"></span>
+        <span class="nome" id="nomeScelto"></span>
+        <span class="num tenue" id="pesoScelto"></span>
+        <button class="tasto piatto icona" id="togli" type="button" title="Togli il file" aria-label="Togli il file"><span class="ico ico-16" data-ico="x"></span></button>
+      </div>
+      <div class="opzione"><span class="etichetta">Scade dopo</span>
+        <div class="segmenti" id="durata"><span class="pillola"></span><button type="button" data-v="3600">1 ora</button><button type="button" data-v="86400" aria-pressed="true">24 ore</button><button type="button" data-v="604800">7 giorni</button><button type="button" data-v="0">Mai</button></div></div>
+      <div class="opzione"><span class="etichetta">Scaricamenti al massimo</span>
+        <div class="segmenti" id="massimo"><span class="pillola"></span><button type="button" data-v="1">1</button><button type="button" data-v="5" aria-pressed="true">5</button><button type="button" data-v="20">20</button><button type="button" data-v="0">Senza limite</button></div></div>
+      <div class="fondo"><button class="tasto principale" id="crea" type="button" disabled>Crea il link</button></div>
     </div>
+
     <div class="riquadro" id="incolla">
-      <div class="riga"><span class="etichetta">Hai ricevuto un link?</span><input id="linkIncollato" type="text" autocomplete="off" placeholder="incollalo qui"><button id="apriLink" class="tasto" type="button">Apri</button></div>
+      <div class="titolo">Hai ricevuto un link?</div>
+      <div class="linea"><input class="campo largo" id="linkIncollato" type="text" autocomplete="off" spellcheck="false" placeholder="Incolla qui il link"><button class="tasto" id="apriLink" type="button">Apri</button></div>
     </div>
+
     <div class="riquadro" id="condivisione" hidden>
-      <div class="riga"><span class="etichetta">Link</span><button id="copia" class="tasto" type="button">Copia</button></div>
-      <p id="link" class="mono link"></p>
-      <p id="statoManda" class="tenue"></p>
-      <p class="impronta">SHA-256 <span id="shaManda" class="mono"></span></p>
-      <div id="richieste"></div>
-      <div class="azioni"><button id="revoca" class="pericolo" type="button">Revoca</button></div>
-      <p class="avviso">Tieni aperta questa pagina finché serve: il file parte da qui.</p>
-      <h2>Registro</h2>
-      <ol id="registro" class="tenue"></ol>
+      <p class="riuscito"><span class="ico ico-16" data-ico="check"></span> Link creato e copiato negli appunti</p>
+      <div class="linea"><input class="campo largo mono" id="link" type="text" readonly spellcheck="false"><button class="tasto" id="copia" type="button"><span class="ico ico-18" data-ico="copy"></span><span id="copiaTesto">Copia</span></button></div>
+      <p class="impronta">SHA-256 <button type="button" class="num" id="shaManda" title="clic: copia l'impronta"></button></p>
+      <div class="avviso-forte"><span class="ico ico-18" data-ico="alert-triangle"></span><p><b>Tieni aperta questa pagina (o Thule acceso) finché non hanno scaricato.</b> I file passano direttamente dal tuo PC.</p></div>
+      <div class="fondo"><button class="tasto distruttivo" id="revoca" type="button">Revoca il link</button></div>
+    </div>
+
+    <div class="riquadro" id="pannello" hidden>
+      <div class="totale"><span class="titolo-sezione">Scaricamenti</span><span class="num grande" id="contoTotale">0 / 5</span></div>
+      <div class="barra"><div id="barraTotale"></div></div>
+      <p class="tenue piccolo" id="scadenza"></p>
+      <div id="sezioni"></div>
+      <details class="registro"><summary class="titolo-sezione">Registro</summary><ol id="registro"></ol></details>
     </div>
   </section>
 
   <!-- RICEVERE -->
   <section id="ricevi" hidden>
     <div class="riquadro">
-      <div class="riga"><span class="etichetta">Il tuo nome</span><input id="nome" type="text" maxlength="60" autocomplete="off" placeholder="così chi manda sa chi sei"></div>
-      <div class="azioni"><button id="chiedi" class="primario" type="button">Chiedi il file</button></div>
-      <p id="statoRicevi" class="tenue"></p>
-      <div id="fileRicevuto" hidden>
-        <p><strong id="nomeFile"></strong> · <span id="misuraFile"></span></p>
-        <p class="impronta">SHA-256 atteso <span id="shaAtteso" class="mono"></span></p>
-        <div class="azioni"><button id="salva" class="primario" type="button">Salva il file…</button></div>
-        <div class="barra"><div id="avanzamento"></div></div>
-        <p id="esito"></p>
-      </div>
+      <div class="file-in-arrivo" id="fileInArrivo" hidden><span class="ico ico-18" data-ico="file-import"></span><span class="nome" id="nomeFile"></span><span class="num tenue" id="pesoFile"></span></div>
+      <label class="titolo" for="nome">Il tuo nome</label>
+      <input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="come ti vedrà chi manda">
+      <div class="fondo"><button class="tasto piatto" id="conThule" type="button" hidden>Apri con Thule</button><button class="tasto principale" id="chiedi" type="button">Chiedi il file</button></div>
+      <div class="stato" id="stato" hidden><span class="segno" id="statoSegno"></span><span id="statoTesto"></span><button class="tasto" id="statoGesto" type="button" hidden></button></div>
+      <div id="avanzamento" hidden><div class="barra"><div id="barraRicevi"></div></div><p class="tenue piccolo"><span class="num" id="percentuale">0 %</span> · <span id="velocitaRicevi"></span></p></div>
+      <p class="impronta" id="shaAttesoRiga" hidden>SHA-256 <span class="num" id="shaAtteso"></span></p>
     </div>
   </section>
 
-  <footer class="avviso">
-    <p>In una condivisione diretta gli indirizzi IP si vedono: chi scarica vede quello di chi manda, e viceversa.</p>
-    <p>Per mettere in contatto i due computer si usano servizi pubblici di terzi (broker MQTT HiveMQ e Mosquitto): ricevono solo messaggi cifrati, mai il file, che viaggia anche lui cifrato.
-       Il segreto del link sta dopo il <span class="mono">#</span> e non arriva mai a nessun server.</p>
+  <footer>
+    <p>Chi manda e chi riceve vedono l'IP l'uno dell'altro: il collegamento è diretto.</p>
+    <p>Il contatto passa da server MQTT pubblici di terzi, cifrato; il segreto dopo il # non lascia il browser.</p>
+    <p id="attribuzione" hidden>Paesi da <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a>, CC BY 4.0</p>
   </footer>
 </main>
+
+<dialog id="conferma">
+  <h2>Revocare il link?</h2>
+  <p>Chi sta scaricando si ferma subito.</p>
+  <div class="fondo"><button class="tasto" id="confermaNo" type="button">Annulla</button><button class="tasto distruttivo conferma" id="confermaSi" type="button">Revoca il link</button></div>
+</dialog>
+
 <script src="condividi.js"></script>
 <script src="app.js"></script>
 </body>

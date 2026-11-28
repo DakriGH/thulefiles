@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="notte" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c294a"/><stop offset="1" stop-color="#11111a"/></linearGradient>
+    <radialGradient id="alone" cx="128" cy="236" r="150" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#34d399" stop-opacity=".20"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></radialGradient>
+    <linearGradient id="id" x1="62" y1="58" x2="194" y2="200" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b4f7d8"/><stop offset=".55" stop-color="#34d399"/><stop offset="1" stop-color="#1fb5a0"/></linearGradient>
+  <filter id="ombra" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#000" flood-opacity=".35"/></filter></defs>
+  
+  
+  
+  <g filter="url(#ombra)"><g id="simbolo" transform="translate(128 128) scale(1.680) translate(-128 -131)">
+  
+  <path d="M88 62 H182 Q192 62 192 71.63 Q192 74 189.92 75.14 L176.78 82.37 Q172 85 176.78 87.63 L189.92 94.86 Q192 96 192 98.37 Q192 108 182 108 H152 Q144 108 144 116 V184 A16 16 0 0 1 112 184 V116 Q112 108 104 108 H88 Z" fill="url(#id)"/>
+  
+  <path d="M77 58 H87 Q92 58 92 63 V107 Q92 112 87 112 H77 Q64 112 64 99 V71 Q64 58 77 58 Z" fill="#f4f6ff"/>
+</g></g>
+</svg>
