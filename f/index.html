@@ -1,0 +1,181 @@
+<!doctype html>
+<!-- f/: la stessa pagina di ../index.html per i link dei file (risorse con ../, anteprima compatta nelle chat). Si rigenera da ../index.html. -->
+<html lang="it" data-app="thule" data-densita="comoda">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob:; frame-src blob:; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ThuleFiles</title>
+<meta name="description" content="File da un PC all'altro, direttamente e cifrati. Apri il link nel browser e scarica: nessun server, nessun account, niente da installare.">
+<meta name="theme-color" content="#34d399">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ThuleFiles">
+<meta property="og:title" content="File condiviso · ThuleFiles">
+<meta property="og:description" content="File condiviso da PC a PC, cifrato">
+<meta property="og:url" content="https://dakrigh.github.io/thulefiles/f/">
+<meta property="og:image" content="https://dakrigh.github.io/thulefiles/anteprima-256.png">
+<meta property="og:image:width" content="256">
+<meta property="og:image:height" content="256">
+<meta property="og:image:alt" content="ThuleFiles">
+<meta property="og:locale" content="it_IT">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../icona.svg" type="image/svg+xml">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icona-192.png">
+<link rel="stylesheet" href="../base.css?v=2.0.23">
+<link rel="stylesheet" href="../stile.css?v=2.0.23">
+</head>
+<body>
+<main>
+  <header class="testata">
+    <img src="../icona.svg" alt="" width="36" height="36">
+    <div class="marchio"><h1>ThuleFiles</h1><p data-en="PC to PC, encrypted, no server.">Da PC a PC, cifrato, senza server.</p></div>
+    <div class="segmenti modi" id="modi" role="tablist" aria-label="Modalità" data-en-aria="Mode">
+      <span class="pillola" aria-hidden="true"></span>
+      <button type="button" role="tab" data-v="invia" aria-pressed="true"><span class="ico ico-16" data-ico="file-export"></span><span data-en="Send">Invia</span><span class="badge" id="badgeInvia" hidden>0</span></button>
+      <button type="button" role="tab" data-v="ricevi" aria-pressed="false"><span class="ico ico-16" data-ico="download"></span><span data-en="Receive">Ricevi</span></button>
+    </div>
+  </header>
+
+  <!-- INVIARE: a sinistra i link, a destra il link scelto (o un link nuovo da preparare) -->
+  <section id="manda" hidden>
+    <div class="gestione" id="gestione">
+      <aside class="riquadro colonna" id="colonna" hidden aria-label="I tuoi link" data-en-aria="Your links">
+        <div class="colonna-testa"><span class="titolo-col" data-en="Links">Link <span class="num conto" id="contoLink">0</span></span><button class="tasto piccolo" id="nuovo" type="button" title="Prepara un altro link" data-en-title="Prepare another link"><span class="ico ico-18" data-ico="plus"></span><span data-en="New">Nuovo</span></button></div>
+        <div class="riprendi" id="riprendi" hidden>
+          <div class="rp-testa"><span class="ico ico-18" data-ico="refresh"></span><span class="riprendi-testo" id="riprendiTesto"></span><button class="tasto principale piccolo" id="riprendiTasto" type="button" data-en="Resume">Riprendi</button></div>
+          <div class="rp-lista" id="riprendiLista"></div>
+          <button class="tasto piatto piccolo rp-tutti" id="scartaTutti" type="button" data-en="Discard all">Scarta tutto</button>
+        </div>
+        <input class="campo cerca" id="cercaLink" type="search" autocomplete="off" spellcheck="false" placeholder="Cerca un file" data-en-placeholder="Search a file" aria-label="Cerca un file nei link" data-en-aria="Search a file in your links" hidden>
+        <p class="vuoto piccolo" id="cercaVuoto" hidden data-en="No link with this file">Nessun link con questo file</p>
+        <div class="lista-link" id="listaLink" role="listbox" aria-label="Link"><span class="evidenza" id="evidenza" aria-hidden="true"></span></div>
+      </aside>
+
+      <div class="destra" id="destra">
+        <!-- preparare un link -->
+        <div class="riquadro prepara" id="prepara">
+          <div class="vista-testa" id="preparaTesta" hidden><h2 data-en="New link">Nuovo link</h2></div>
+          <input type="file" id="file" multiple hidden>
+          <label class="rilascio" id="rilascio" for="file" tabindex="0">
+            <span class="ico ico-24" data-ico="file-import"></span>
+            <span class="grande-riga" data-en="Drop files or folders here">Trascina qui file o cartelle</span>
+            <span class="tenue piccolo"><span class="ink" data-en="Browse">Sfoglia</span> · Ctrl+V</span>
+            <span class="guida" data-en="Choose files|Share the link|Direct, encrypted download"><b>1</b>Scegli i file<b>2</b>Condividi il link<b>3</b>Download diretto, cifrato</span>
+          </label>
+          <div class="elenco-testa" id="testaScelti" hidden><span class="titolo-col" data-en="Files">File <span class="num conto" id="contoScelti">0</span></span><span class="tenue num-misura" id="misuraScelti"></span><button class="tasto piatto piccolo" id="togliTutti" type="button" data-en="Clear">Svuota</button></div>
+          <div class="file-lista" id="scelti" hidden></div>
+          <label class="riga-aggiungi" for="file" id="aggiungi" hidden tabindex="0"><span class="ico ico-16" data-ico="plus"></span><span data-en="Add files">Aggiungi file</span></label>
+          <details class="avanzate"><summary><span class="ico ico-16" data-ico="settings"></span><span data-en="Advanced options">Opzioni avanzate</span><span class="tenue av-riassunto" id="avRiassunto"></span></summary>
+          <div class="impostazioni">
+            <label class="controllo"><span data-en="Expires">Scadenza</span><select class="campo scelta" id="durata"><option value="3600" data-en="1 hour">1 ora</option><option value="86400" selected data-en="24 hours">24 ore</option><option value="604800" data-en="7 days">7 giorni</option><option value="0" data-en="Never">Mai</option></select></label>
+            <label class="controllo"><span data-en="Max downloads">Download massimi</span><select class="campo scelta" id="massimo"><option value="1">1</option><option value="5" selected>5</option><option value="20">20</option><option value="0" data-en="Unlimited">Illimitati</option></select></label>
+            <label class="controllo interr"><input class="interruttore" type="checkbox" id="chiediPrima"><span data-en="Ask before sending">Chiedi prima di mandare</span></label>
+          </div></details>
+          <div class="fondo"><button class="tasto grande" id="annullaNuovo" type="button" hidden data-en="Cancel">Annulla</button><button class="tasto principale grande" id="crea" type="button" disabled><span class="ico ico-18" data-ico="copy"></span><span id="creaTesto" data-en="Create link">Crea link</span></button></div>
+        </div>
+
+        <!-- il link scelto -->
+        <article class="riquadro dettaglio" id="dettaglio" hidden>
+          <div class="dt-testa">
+            <span class="dt-mini" id="dtMini"></span>
+            <div class="dt-nomi"><h2 id="dtNome"></h2><p class="dt-sotto" id="dtSotto"></p></div>
+            <span class="stato-pillola cerca" id="dtStato"><span class="pallino"></span><span id="dtStatoTesto"></span></span>
+            <button class="tasto distruttivo piccolo" id="dtRevoca" type="button" title="Disattiva il link per tutti, subito" data-en-title="Turn the link off for everyone, now"><span class="ico ico-18" data-ico="ban"></span><span data-en="Revoke">Revoca</span></button>
+            <button class="tasto piccolo" id="dtTogliElenco" type="button" hidden title="Togli il link chiuso da questo elenco" data-en-title="Remove the closed link from this list"><span class="ico ico-18" data-ico="x"></span><span data-en="Remove">Togli</span></button>
+          </div>
+          <div class="dt-link">
+            <input class="campo mono" id="dtLink" type="text" readonly spellcheck="false" aria-label="Link" title="Clic per copiare" data-en-title="Click to copy">
+            <button class="tasto principale grande copia" id="dtCopia" type="button" title="Copia il link negli appunti" data-en-title="Copy the link to the clipboard"><span class="ico ico-18" data-ico="copy"></span><span id="dtCopiaTesto" data-en="Copy link">Copia link</span></button>
+          </div>
+          <div class="segmenti schede" id="dtSchede" role="tablist">
+            <span class="pillola" aria-hidden="true"></span>
+            <button type="button" role="tab" data-v="file"><span class="ico ico-16" data-ico="stack-2"></span><span data-en="Files">File</span><span class="num conto" id="dtContoFile">0</span></button>
+            <button type="button" role="tab" data-v="chi"><span class="ico ico-16" data-ico="download"></span><span data-en="Downloads">Download</span><span class="num conto" id="dtContoChi">0</span><span class="badge" id="dtBadge" hidden>0</span></button>
+            <button type="button" role="tab" data-v="impostazioni"><span class="ico ico-16" data-ico="settings"></span><span data-en="Settings">Impostazioni</span></button>
+          </div>
+
+          <div class="vista" data-vista="file">
+            <div class="fascia">
+              <label class="tutti" title="Seleziona tutti i file" data-en-title="Select all files"><input class="casella" type="checkbox" id="dtTutti" aria-label="Seleziona tutti" data-en-aria="Select all"><span id="dtScelti"></span></label>
+              <button class="tasto piccolo" id="dtTogliScelti" type="button" hidden><span class="ico ico-18" data-ico="x"></span><span data-en="Remove">Togli</span></button>
+              <button class="tasto piccolo" id="dtSpostaScelti" type="button" hidden title="Un link nuovo, con le stesse impostazioni, per i file selezionati" data-en-title="A new link, with the same settings, for the selected files"><span class="ico ico-18" data-ico="file-export"></span><span data-en="Move to new link">Sposta in un nuovo link</span></button>
+              <button class="tasto piccolo" id="dtAggiungi" type="button" title="Metti altri file in questo link, senza cambiarlo" data-en-title="Put more files in this link, without changing it"><span class="ico ico-18" data-ico="plus"></span><span id="dtAggiungiTesto" data-en="Add files">Aggiungi file</span></button>
+            </div>
+            <div class="file-lista" id="dtFile"></div>
+            <p class="avviso" id="dtNonRicorda" hidden><span class="ico ico-16" data-ico="alert-triangle"></span><span></span></p>
+          </div>
+
+          <div class="vista" data-vista="chi" hidden>
+            <div class="flusso" id="dtFlusso" hidden aria-hidden="true"><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span><span data-en="You">Tu</span></span><span class="pista"><i></i><i></i><i></i><i></i></span><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span><span id="dtFlussoChi"></span></span></div>
+            <p class="vuoto" id="dtVuoto" data-en="No downloads yet. Files are sent from this PC, so keep it on.">Nessun download. I file partono da questo PC, che deve restare acceso.</p>
+            <div class="persone" id="dtPersone"></div>
+            <details class="registro"><summary data-en="Activity">Registro</summary><ol id="dtRegistro"></ol></details>
+          </div>
+
+          <div class="vista" data-vista="impostazioni" hidden>
+            <div class="righe-imp">
+              <label class="riga-imp"><span class="ri-testo"><b data-en="Expires">Scadenza</b><span data-en="How long the link works.">Durata del link.</span></span><select class="campo scelta" id="dtScade"><option value="3600" data-en="1 hour">1 ora</option><option value="86400" data-en="24 hours">24 ore</option><option value="604800" data-en="7 days">7 giorni</option><option value="0" data-en="Never">Mai</option></select></label>
+              <label class="riga-imp"><span class="ri-testo"><b data-en="Max downloads">Download massimi</b><span id="dtMaxSotto"></span></span><select class="campo scelta" id="dtMax"><option value="1">1</option><option value="5">5</option><option value="20">20</option><option value="0" data-en="Unlimited">Illimitati</option></select></label>
+              <label class="riga-imp"><span class="ri-testo"><b data-en="Ask before sending">Chiedi prima di mandare</b><span data-en="Every download needs your approval.">Ogni download richiede la tua approvazione.</span></span><input class="interruttore" type="checkbox" id="dtChiedi"></label>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- RICEVERE: incollare un link ricevuto; un link ThuleFiles aperto nel browser arriva qui da solo -->
+  <section id="zonaRicevi" hidden>
+    <div class="riquadro incolla" id="incolla">
+      <div class="vista-testa"><h2 data-en="Receive files">Ricevi file</h2><p class="tenue piccolo" data-en="Paste the link you received. Links opened in the browser land here on their own.">Incolla il link ricevuto. I link aperti nel browser arrivano qui da soli.</p></div>
+      <div class="linea"><input class="campo largo mono" id="linkIncollato" type="text" autocomplete="off" spellcheck="false" placeholder="https://…/thulefiles/#v1.…" aria-label="Link ricevuto" data-en-aria="Received link"><button class="tasto principale grande" id="apriLink" type="button"><span class="ico ico-18" data-ico="download"></span><span data-en="Open">Apri</span></button></div>
+      <p class="errore-riga piccolo" id="incollaErrore" hidden data-en="This is not a ThuleFiles link.">Non è un link di ThuleFiles.</p>
+    </div>
+
+    <div class="riquadro ricevi" id="ricevi" hidden>
+      <div class="presenza cerca" id="presenza" role="status" aria-live="polite"><span class="pallino"></span><div class="pr-testi"><div id="presenzaTesto" class="forte"></div><div class="piccolo tenue" id="presenzaSotto" hidden></div></div></div>
+      <div class="linea" id="rigaNome"><input class="campo largo" id="nome" type="text" maxlength="60" autocomplete="off" placeholder="Nome (facoltativo)" data-en-placeholder="Name (optional)" aria-label="Il tuo nome" data-en-aria="Your name"><button class="tasto piatto" id="conThule" type="button" hidden data-en="Open in Thule">Apri con Thule</button><button class="tasto principale grande" id="chiedi" type="button"><span class="ico ico-18" data-ico="download"></span><span data-en="Receive">Ricevi</span></button></div>
+      <div class="stato" id="stato" hidden><span class="segno" id="statoSegno"></span><span id="statoTesto"></span><button class="tasto piccolo" id="statoGesto" type="button" hidden></button></div>
+      <div class="elenco-testa" id="testaElenco" hidden><span class="titolo-col" data-en="Files">File <span class="num conto" id="contoFile">0</span></span><span class="tenue num-misura" id="misuraFile"></span><button class="tasto principale" id="tutti" type="button" hidden><span class="ico ico-18" data-ico="download"></span><span data-en="Download all">Scarica tutto</span></button></div>
+      <div class="flusso" id="flussoRicevi" hidden aria-hidden="true"><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span><span data-en="Sender">Mittente</span></span><span class="pista"><i></i><i></i><i></i><i></i></span><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span><span data-en="You">Tu</span></span></div>
+      <div class="file-lista" id="elencoFile" hidden></div>
+      <div class="totale" id="totaleRicevi" hidden><div class="barra"><div id="barraTutti"></div></div><p class="tenue piccolo" id="testoTutti"></p></div>
+    </div>
+  </section>
+
+  <details class="protezione">
+    <summary><span class="ico ico-16" data-ico="lock"></span><span data-en="Encrypted PC to PC · the link stays private">Cifrato da PC a PC · il link resta privato</span><span class="dettagli" data-en="Details">Dettagli</span></summary>
+    <ul>
+      <li data-en="No server keeps the files: they go straight from one PC to the other.">Nessun server conserva i file: passano diretti da un PC all&#39;altro.</li>
+      <li data-en="Double encryption (DTLS and AES-256-GCM) and a SHA-256 check on every file.">Doppia cifratura (DTLS e AES-256-GCM) e impronta SHA-256 per ogni file.</li>
+      <li data-en="The key is in the link, after the #: no server sees it.">La chiave è nel link, dopo il #: nessun server la vede.</li>
+      <li data-en="Two public brokers connect the PCs and only see encrypted messages.">Due broker pubblici mettono in contatto i PC e vedono solo messaggi cifrati.</li>
+      <li data-en="As in a video call, the two PCs see each other&#39;s IP.">Come in una videochiamata, i due PC vedono l&#39;IP l&#39;uno dell&#39;altro.</li>
+      <li><span data-en="Open source:">Codice aperto:</span> <a href="https://github.com/DakriGH/thulefiles" rel="noopener noreferrer">github.com/DakriGH/thulefiles</a></li>
+    </ul>
+  </details>
+
+  <footer><p id="attribuzione" hidden><span data-en="Countries from">Paesi da</span> <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a>, CC BY 4.0</p></footer>
+</main>
+
+<div class="velo-rilascio" id="veloRilascio" hidden><div class="dentro"><span class="ico ico-24" data-ico="file-import"></span><b></b><span data-en="Files and folders">File e cartelle</span></div></div>
+
+<div class="visore" id="visore" hidden role="dialog" aria-modal="true" aria-label="Anteprima" data-en-aria="Preview">
+  <div class="vi-testa"><span class="vi-nome" id="viNome"></span><span class="num vi-info" id="viInfo"></span><button class="tasto piatto icona" id="viChiudi" type="button" title="Chiudi (Esc)" data-en-title="Close (Esc)" aria-label="Chiudi" data-en-aria="Close"><span class="ico ico-18" data-ico="x"></span></button></div>
+  <div class="vi-corpo" id="viCorpo"></div>
+  <button class="tasto vi-freccia vi-prima" id="viPrima" type="button" title="Precedente (←)" data-en-title="Previous (←)" aria-label="Precedente" data-en-aria="Previous">‹</button>
+  <button class="tasto vi-freccia vi-dopo" id="viDopo" type="button" title="Successivo (→)" data-en-title="Next (→)" aria-label="Successivo" data-en-aria="Next">›</button>
+</div>
+
+<dialog id="conferma">
+  <h2 data-en="Revoke the link?">Revocare il link?</h2>
+  <p data-en="Downloads in progress stop and the link stops working.">I download in corso si interrompono e il link smette di funzionare.</p>
+  <div class="fondo"><button class="tasto" id="confermaNo" type="button" data-en="Cancel">Annulla</button><button class="tasto distruttivo conferma" id="confermaSi" type="button" data-en="Revoke">Revoca</button></div>
+</dialog>
+
+<script src="../condividi.js?v=2.0.23"></script>
+<script src="../app.js?v=2.0.23"></script>
+</body>
+</html>

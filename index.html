@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src blob:; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob:; frame-src blob:; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>ThuleFiles</title>
 <meta name="description" content="File da un PC all'altro, direttamente e cifrati. Apri il link nel browser e scarica: nessun server, nessun account, niente da installare.">
 <meta name="theme-color" content="#34d399">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ThuleFiles">
-<meta property="og:title" content="ThuleFiles">
-<meta property="og:description" content="File condiviso da PC a PC, cifrato">
+<meta property="og:title" content="ThuleFiles · file da un PC all&#39;altro">
+<meta property="og:description" content="Apri il link nel browser e scarica. I file arrivano direttamente dal PC di chi li manda, cifrati. Nessun server, nessun account.">
 <meta property="og:url" content="https://dakrigh.github.io/thulefiles/">
-<meta property="og:image" content="https://dakrigh.github.io/thulefiles/anteprima-256.png">
-<meta property="og:image:width" content="256">
-<meta property="og:image:height" content="256">
-<meta property="og:image:alt" content="ThuleFiles">
+<meta property="og:image" content="https://dakrigh.github.io/thulefiles/anteprima.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ThuleFiles: file da un PC all&#39;altro. Cifrato, nessun server, nessun account.">
 <meta property="og:locale" content="it_IT">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icona.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="stile.css">
+<link rel="stylesheet" href="base.css?v=2.0.23">
+<link rel="stylesheet" href="stile.css?v=2.0.23">
 </head>
 <body>
 <main>
@@ -35,7 +35,6 @@
       <button type="button" role="tab" data-v="invia" aria-pressed="true"><span class="ico ico-16" data-ico="file-export"></span><span data-en="Send">Invia</span><span class="badge" id="badgeInvia" hidden>0</span></button>
       <button type="button" role="tab" data-v="ricevi" aria-pressed="false"><span class="ico ico-16" data-ico="download"></span><span data-en="Receive">Ricevi</span></button>
     </div>
-    <button class="tasto installa" id="installa" type="button" hidden title="Installa ThuleFiles come app" data-en-title="Install ThuleFiles as an app"><img src="icona.svg" alt="" width="18" height="18"><span data-en="Install app">Installa app</span></button>
   </header>
 
   <!-- INVIARE: a sinistra i link, a destra il link scelto (o un link nuovo da preparare) -->
@@ -44,8 +43,9 @@
       <aside class="riquadro colonna" id="colonna" hidden aria-label="I tuoi link" data-en-aria="Your links">
         <div class="colonna-testa"><span class="titolo-col" data-en="Links">Link <span class="num conto" id="contoLink">0</span></span><button class="tasto piccolo" id="nuovo" type="button" title="Prepara un altro link" data-en-title="Prepare another link"><span class="ico ico-18" data-ico="plus"></span><span data-en="New">Nuovo</span></button></div>
         <div class="riprendi" id="riprendi" hidden>
-          <span class="ico ico-18" data-ico="refresh"></span><span class="riprendi-testo" id="riprendiTesto"></span>
-          <button class="tasto principale piccolo" id="riprendiTasto" type="button" data-en="Resume">Riprendi</button>
+          <div class="rp-testa"><span class="ico ico-18" data-ico="refresh"></span><span class="riprendi-testo" id="riprendiTesto"></span><button class="tasto principale piccolo" id="riprendiTasto" type="button" data-en="Resume">Riprendi</button></div>
+          <div class="rp-lista" id="riprendiLista"></div>
+          <button class="tasto piatto piccolo rp-tutti" id="scartaTutti" type="button" data-en="Discard all">Scarta tutto</button>
         </div>
         <input class="campo cerca" id="cercaLink" type="search" autocomplete="off" spellcheck="false" placeholder="Cerca un file" data-en-placeholder="Search a file" aria-label="Cerca un file nei link" data-en-aria="Search a file in your links" hidden>
         <p class="vuoto piccolo" id="cercaVuoto" hidden data-en="No link with this file">Nessun link con questo file</p>
@@ -161,13 +161,20 @@
 
 <div class="velo-rilascio" id="veloRilascio" hidden><div class="dentro"><span class="ico ico-24" data-ico="file-import"></span><b></b><span data-en="Files and folders">File e cartelle</span></div></div>
 
+<div class="visore" id="visore" hidden role="dialog" aria-modal="true" aria-label="Anteprima" data-en-aria="Preview">
+  <div class="vi-testa"><span class="vi-nome" id="viNome"></span><span class="num vi-info" id="viInfo"></span><button class="tasto piatto icona" id="viChiudi" type="button" title="Chiudi (Esc)" data-en-title="Close (Esc)" aria-label="Chiudi" data-en-aria="Close"><span class="ico ico-18" data-ico="x"></span></button></div>
+  <div class="vi-corpo" id="viCorpo"></div>
+  <button class="tasto vi-freccia vi-prima" id="viPrima" type="button" title="Precedente (←)" data-en-title="Previous (←)" aria-label="Precedente" data-en-aria="Previous">‹</button>
+  <button class="tasto vi-freccia vi-dopo" id="viDopo" type="button" title="Successivo (→)" data-en-title="Next (→)" aria-label="Successivo" data-en-aria="Next">›</button>
+</div>
+
 <dialog id="conferma">
   <h2 data-en="Revoke the link?">Revocare il link?</h2>
   <p data-en="Downloads in progress stop and the link stops working.">I download in corso si interrompono e il link smette di funzionare.</p>
   <div class="fondo"><button class="tasto" id="confermaNo" type="button" data-en="Cancel">Annulla</button><button class="tasto distruttivo conferma" id="confermaSi" type="button" data-en="Revoke">Revoca</button></div>
 </dialog>
 
-<script src="condividi.js"></script>
-<script src="app.js"></script>
+<script src="condividi.js?v=2.0.23"></script>
+<script src="app.js?v=2.0.23"></script>
 </body>
 </html>

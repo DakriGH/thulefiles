@@ -381,7 +381,9 @@
   const PAROLA_CHIUSA = { revocato: T("Revocato", "Revoked"), scaduto: T("Scaduto", "Expired"), esaurito: T("Esaurito", "Used up") };
   const Links = new Map();          // id -> L: { c, elenco, attiva, aperti, persone, perReq, registro, scelti, scheda, riga }
   let sel = null;                    // il link mostrato a destra (null: si prepara un link nuovo)
-  const indirizzoPagina = () => location.origin === "https://thule.condividi" ? "https://dakrigh.github.io/thulefiles/" : location.origin + location.pathname;
+  // i link dei file puntano a .../f/ (anteprima compatta nelle chat); quelli vecchi senza f/ continuano a funzionare
+  const radicePagina = () => location.origin === "https://thule.condividi" ? "https://dakrigh.github.io/thulefiles/" : location.origin + location.pathname.replace(/f\/(index\.html)?$/, "");
+  const indirizzoPagina = () => radicePagina() + "f/";
   const inCorso = L => L.aperti.size;
   const inAttesa = L => Array.from(L.persone.values()).filter(p => p.stato === "attesa").length;
   const avvisaAttive = () => {
@@ -520,7 +522,7 @@
 
     // il dettaglio del link: schede, comandi, impostazioni (uno solo, mostra il link scelto)
     preparaDettaglio(scegliFile);
-    riprendiSalvate();
+    return riprendiSalvate();
     window.addEventListener("resize", () => { mettiPillola(); mettiEvidenza(); });
   }
   let apriPrepara = () => {};
@@ -613,6 +615,28 @@
     $("dtFile").addEventListener("keydown", e => { if (e.key === "Escape" && sel) { Links.get(sel).scelti.clear(); disegnaFile(Links.get(sel)); } });
   }
   const chiave = f => f.sha256 + "|" + f.nome;
+  // il visualizzatore: sopra la pagina, grande; Esc o ✕ chiude, le frecce passano al file vicino. Solo URL blob: locali
+  let visto = { lista: [], i: 0, url: null };
+  function apriVisore(lista, i) { visto.lista = lista; $("visore").hidden = false; document.body.classList.add("con-visore"); mostraNelVisore(Math.max(0, i)); $("viChiudi").focus(); }
+  function chiudiVisore() { $("visore").hidden = true; document.body.classList.remove("con-visore"); $("viCorpo").textContent = ""; if (visto.url) URL.revokeObjectURL(visto.url); visto.url = null; }
+  async function mostraNelVisore(i) {
+    const n = visto.lista.length; if (!n) return; visto.i = (i + n) % n; const f = visto.lista[visto.i];
+    if (visto.url) URL.revokeObjectURL(visto.url);
+    const tipo = f.file.type || tipoDi(f.nome), blob = f.file.type ? f.file : new Blob([f.file], { type: tipo }), u = visto.url = URL.createObjectURL(blob), box = $("viCorpo");
+    $("viNome").textContent = f.nome.split("/").pop(); $("viInfo").textContent = misura(f.misura) + (n > 1 ? " · " + (visto.i + 1) + "/" + n : "");
+    $("viPrima").hidden = $("viDopo").hidden = n < 2; box.textContent = "";
+    let e;
+    if (tipo.startsWith("image/")) { e = el("img"); e.src = u; e.alt = ""; }
+    else if (tipo.startsWith("video/")) { e = el("video"); e.src = u; e.controls = true; }
+    else if (tipo.startsWith("audio/")) { e = el("audio"); e.src = u; e.controls = true; }
+    else if (tipo === "application/pdf") { e = el("iframe"); e.src = u; e.title = f.nome; }
+    else if ((tipo.startsWith("text/") || /\.(txt|md|json|csv|log|xml|ini|cfg)$/i.test(f.nome)) && f.misura < 2097152) { e = el("pre", "vi-testo", await f.file.text()); }
+    else { e = el("div", "vi-altro"); const m = miniatura(f.anteprima, f.nome); m.classList.add("grande"); e.append(m, el("b", "", f.nome.split("/").pop()), el("span", "tenue", misura(f.misura) + " · " + T("anteprima non disponibile", "no preview available"))); }
+    box.appendChild(e);
+  }
+  $("viChiudi").onclick = chiudiVisore; $("viPrima").onclick = () => mostraNelVisore(visto.i - 1); $("viDopo").onclick = () => mostraNelVisore(visto.i + 1);
+  $("visore").addEventListener("click", e => { if (e.target.id === "visore" || e.target.id === "viCorpo") chiudiVisore(); });
+  document.addEventListener("keydown", e => { if ($("visore").hidden) return; if (e.key === "Escape") { e.preventDefault(); chiudiVisore(); } else if (e.key === "ArrowRight") mostraNelVisore(visto.i + 1); else if (e.key === "ArrowLeft") mostraNelVisore(visto.i - 1); });
   function scegliLink(id) {
     const L = Links.get(id); if (!L) return;
     const cambia = sel !== id; sel = id;
@@ -681,8 +705,8 @@
       const s = el("input", "casella"); s.type = "checkbox"; s.checked = L.scelti.has(k); s.setAttribute("aria-label", T("Seleziona ", "Select ") + f.nome); s.disabled = no;
       s.onchange = () => { if (s.checked) L.scelti.add(k); else L.scelti.delete(k); disegnaFile(L); };
       const vedi = tasto("piatto icona", "eye", null, T("Apri ", "Open ") + f.nome);
-      vedi.title = T("Apri in una scheda", "Open in a tab"); vedi.classList.toggle("vuoto-posto", !!thule || !f.file);
-      vedi.onclick = () => { const u = URL.createObjectURL(f.file.type ? f.file : new Blob([f.file], { type: tipoDi(f.nome) })); window.open(u, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+      vedi.title = T("Anteprima", "Preview"); vedi.classList.toggle("vuoto-posto", !f.file);
+      vedi.onclick = () => { const v = L.elenco.filter(g => g.file); apriVisore(v, v.indexOf(f)); };
       const x = tasto("piatto icona", "x", null, T("Togli ", "Remove ") + f.nome); x.title = L.elenco.length < 2 ? T("Un link ha almeno un file", "A link needs at least one file") : T("Togli dal link", "Remove from the link"); x.disabled = L.elenco.length < 2 || no; x.onclick = () => togliFile(L, [k]);
       r.append(s, miniatura(f.anteprima, f.nome), el("span", "nome", f.nome), el("span", "num misura-col", misura(f.misura)), vedi, x); r.title = f.nome + "\nSHA-256 " + f.sha256;
       r.addEventListener("click", e => { if (e.target.closest("button, input") || no) return; s.checked = !s.checked; s.onchange(); });
@@ -800,19 +824,31 @@
     const aspettano = [];
     for (const c of valide) { if (await permesso(c, false)) await riapri(c); else aspettano.push(c); }
     if (!aspettano.length) return;
-    const nf = aspettano.reduce((s, c) => s + c.files.filter(f => f.maniglia).length, 0);
-    $("riprendiTesto").textContent = (aspettano.length === 1 ? T("1 link fermo", "1 link paused") : aspettano.length + T(" link fermi", " links paused")) + " · " + nFile(nf);
+    const disegnaRiprendi = () => {
+      $("riprendi").hidden = !aspettano.length; if (!aspettano.length) return;
+      const nf = aspettano.reduce((s, c) => s + c.files.filter(f => f.maniglia).length, 0);
+      $("riprendiTesto").textContent = (aspettano.length === 1 ? T("1 link fermo", "1 link paused") : aspettano.length + T(" link fermi", " links paused")) + " · " + nFile(nf);
+      const box = $("riprendiLista"); box.textContent = "";
+      aspettano.forEach(c => { const v = el("div", "rp-voce"), x = tasto("piatto icona", "x", null, T("Scarta", "Discard")); x.onclick = () => scarta([c]); v.append(el("span", "rp-nome", nomeLink(c.files)), x); v.title = c.files.map(f => f.nome).join(", "); box.appendChild(v); });
+      $("scartaTutti").hidden = aspettano.length < 2;
+    };
+    // scartare: il link si cancella dalla memoria locale; Annulla lo rimette
+    const scarta = lista => {
+      lista.forEach(c => { aspettano.splice(aspettano.indexOf(c), 1); Archivio.togli(c.id); }); disegnaRiprendi();
+      notifica(lista.length === 1 ? T("Link scartato", "Link discarded") : lista.length + T(" link scartati", " links discarded"), () => { lista.forEach(c => { aspettano.push(c); Archivio.metti(c); }); disegnaRiprendi(); });
+    };
+    $("scartaTutti").onclick = () => scarta(aspettano.slice());
+    disegnaRiprendi();
     $("riprendi").title = T("Il browser chiede il permesso di rileggere i file", "The browser asks for permission to read the files again");
     $("colonna").hidden = false; document.querySelector("main").classList.add("largo"); $("gestione").classList.add("doppia");
-    mostra($("riprendi"));
     avvisaThule("riprendere", { n: aspettano.length });
     $("riprendiTasto").onclick = async () => {
       $("riprendiTasto").disabled = true;
       const restano = [];
       for (const c of aspettano) { if (await permesso(c, true)) await riapri(c); else restano.push(c); }
       $("riprendiTasto").disabled = false;
-      if (!restano.length) { $("riprendi").hidden = true; disegnaColonna(); return; }
-      aspettano.splice(0, aspettano.length, ...restano);
+      aspettano.splice(0, aspettano.length, ...restano); disegnaRiprendi();
+      if (!restano.length) { disegnaColonna(); return; }
       $("riprendiTesto").textContent = T("Permesso negato · ", "Permission denied · ") + restano.length + " link" + (EN && restano.length > 1 ? "s" : "");
     };
   }
@@ -906,29 +942,8 @@
   // chiudere la pagina: si avvisa solo se qualcuno sta scaricando ADESSO (le condivisioni si ricordano e ripartono)
   window.addEventListener("beforeunload", e => { for (const L of Links.values()) if (inCorso(L) > 0) { e.preventDefault(); e.returnValue = ""; return; } });
 
-  if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (navigator.serviceWorker) navigator.serviceWorker.register(/\/f\/(index\.html)?$/.test(location.pathname) ? "../sw.js" : "sw.js").catch(() => {});
   // «Installa come app» (Chrome, Edge): un collegamento con la sua icona, in una finestra sua; dentro Thule non serve
-  // visibile nel browser, nascosto se gia' installata o dentro Thule. Chromium: la finestra di installazione; Safari e Firefox: come fare
-  let installa = null;
-  // il suggerimento sta in un fumetto sotto il tasto, allineato a destra; si chiude col clic fuori o dopo 8 s
-  const mostraAiuto = testo => {
-    let f = $("aiutoInstalla");
-    if (!f) { f = el("div", "fumetto aiuto-installa"); f.id = "aiutoInstalla"; f.setAttribute("role", "status"); document.querySelector(".testata").appendChild(f); }
-    f.textContent = testo; f.hidden = false; clearTimeout(f._t); f._t = setTimeout(() => { f.hidden = true; }, 8000);
-    setTimeout(() => document.addEventListener("click", function via(e) { if (!e.target.closest("#installa")) { f.hidden = true; document.removeEventListener("click", via); } }), 0);
-  };
-  const installata = () => thule || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: window-controls-overlay)").matches || navigator.standalone === true;
-  $("installa").hidden = installata();
-  window.addEventListener("beforeinstallprompt", e => { if (thule) return; e.preventDefault(); installa = e; $("installa").hidden = installata(); });
-  $("installa").addEventListener("click", async () => {
-    if (installa) { installa.prompt(); try { await installa.userChoice; } catch (e) {} installa = null; return; }
-    const ua = navigator.userAgent, ios = /iPhone|iPad/.test(ua), safari = /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua), firefox = /Firefox\//.test(ua);
-    mostraAiuto(ios ? T("Condividi › Aggiungi alla schermata Home", "Share › Add to Home Screen")
-      : safari ? T("Menu File › Aggiungi al Dock", "File menu › Add to Dock")
-      : firefox ? T("Firefox non installa le app web: apri la pagina in Chrome o Edge", "Firefox does not install web apps: open the page in Chrome or Edge")
-      : T("Menu del browser › Installa ThuleFiles", "Browser menu › Install ThuleFiles"));
-  });
-  window.addEventListener("appinstalled", () => { $("installa").hidden = true; notifica(T("ThuleFiles installata", "ThuleFiles installed")); });
   // dentro Thule: «Apri con Thule» (thule://ricevi) arriva come messaggio dal ponte, gia' controllato da Thule; qui si ricontrolla.
   // Si passa a Ricevi; i link che si stanno mandando continuano nella zona Invia
   if (thule) thule.addEventListener("message", ev => {
@@ -938,7 +953,8 @@
     apriRicevuto(m.link.slice(i));
   });
   // avvio: la zona Invia lavora sempre (i link salvati ripartono); un link nell'indirizzo apre Ricevi
-  manda();
+  const pronta = () => requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add("vista-pronta")));
+  Promise.race([manda(), new Promise(r => setTimeout(r, 800))]).then(pronta, pronta);
   if (location.hash.startsWith("#v1.")) ricevi(location.hash); else scegliModo("invia");
   avvisaThule("pronta", {});
 })();

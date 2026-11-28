@@ -516,3 +516,84 @@ html.modo-ricevi { --id: #7b83ff; --id-chiaro: #a0a6ff; --id-ink: #b9bdff; --id-
 /* le schede del link sono navigazione: pillola neutra, il pieno resta a Copia link */
 .schede > .pillola { background: var(--sup3); box-shadow: var(--filo-luce); }
 .schede > button[aria-selected="true"] { color: var(--testo); }
+
+/* ── 2.0.23: niente salti all'apertura, Ricevi allineata a Invia, Riprendi con Scarta ── */
+html:not(.vista-pronta) main { visibility: hidden; }
+main { max-width: 1000px; }
+#zonaRicevi { max-width: none; margin: 0; }
+.stato-pillola { min-width: 112px; justify-content: center; }
+.riprendi { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
+.rp-testa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-left: 2px; }
+.rp-lista { display: flex; flex-direction: column; gap: 2px; }
+.rp-voce { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-height: 28px; padding-left: 28px; font-size: 12px; color: var(--tenue); }
+.rp-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-tutti { align-self: flex-end; }
+
+/* ── 2.0.23: niente salti all'apertura, Ricevi allineata a Invia, Riprendi con Scarta ── */
+html:not(.vista-pronta) main { visibility: hidden; }
+main { max-width: 1000px; }
+#zonaRicevi { max-width: none; margin: 0; }
+.stato-pillola { min-width: 112px; justify-content: center; }
+.riprendi { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
+.rp-testa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-left: 2px; }
+.rp-lista { display: flex; flex-direction: column; gap: 2px; }
+.rp-voce { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-height: 28px; padding-left: 28px; font-size: 12px; color: var(--tenue); }
+.rp-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-tutti { align-self: flex-end; }
+
+/* ── 2.0.23: niente salti all'apertura, Ricevi allineata a Invia, Riprendi con Scarta ── */
+html:not(.vista-pronta) main { visibility: hidden; }
+main { max-width: 1000px; }
+#zonaRicevi { max-width: none; margin: 0; }
+.stato-pillola { min-width: 112px; justify-content: center; }
+.riprendi { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
+.rp-testa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-left: 2px; }
+.rp-lista { display: flex; flex-direction: column; gap: 2px; }
+.rp-voce { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-height: 28px; padding-left: 28px; font-size: 12px; color: var(--tenue); }
+.rp-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-tutti { align-self: flex-end; }
+
+/* ── 2.0.23: niente salti all'apertura, Ricevi allineata a Invia, Riprendi con Scarta ── */
+html:not(.vista-pronta) main { visibility: hidden; }
+main { max-width: 1000px; }
+#zonaRicevi { max-width: none; margin: 0; }
+.stato-pillola { min-width: 112px; justify-content: center; }
+.riprendi { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
+.rp-testa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-left: 2px; }
+.rp-lista { display: flex; flex-direction: column; gap: 2px; }
+.rp-voce { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-height: 28px; padding-left: 28px; font-size: 12px; color: var(--tenue); }
+.rp-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-tutti { align-self: flex-end; }
+@media (max-width: 480px) { .incolla .linea .campo.largo { flex: none; height: 40px; } }
+
+/* ── un solo accento: --accento cambia e tutto quello che lo usa cambia insieme, all'istante ── */
+html[data-app="thule"] { --accento: #34d399; --id: var(--accento); --id-chiaro: color-mix(in srgb, var(--accento), #fff 30%); --id-ink: color-mix(in srgb, var(--accento), #fff 45%); --id-tenue: color-mix(in srgb, var(--accento) 16%, #0f0f13); transition: none !important; }
+html[data-app="thule"].modo-ricevi { --accento: #7b83ff; }
+.protezione summary .ico, .riprendi > .ico, .rp-testa > .ico { color: var(--id); }
+.segmenti.modi > .pillola { background: var(--accento); box-shadow: var(--filo-luce); }
+.modi > button { height: 30px; }
+
+/* ── movimento breve e utile: dissolvenze da 150 ms (solo trasparenza: niente salti), pressione dei tasti ── */
+@keyframes appare { from { opacity: 0; } to { opacity: 1; } }
+.entra, .in-cascata, .voce-link.nuova, .persona.nuova, .vista.da-destra, .vista.da-sinistra, dialog[open], .visore:not([hidden]), .notifica.su, .avanzate[open] .impostazioni, .protezione[open] ul { animation: appare 150ms var(--curva) both !important; }
+.in-cascata { animation-delay: calc(var(--i, 0) * 20ms) !important; }
+.tasto:active { transform: scale(.97) !important; }
+.tasto { transition-property: color, background-color, border-color, box-shadow, opacity, transform !important; }
+
+/* ── il visualizzatore ── */
+body.con-visore { overflow: hidden; }
+.visore { position: fixed; inset: 0; z-index: 70; display: grid; grid-template-rows: 48px minmax(0, 1fr); background: rgba(8, 8, 12, .92); backdrop-filter: blur(4px); }
+.vi-testa { display: grid; grid-template-columns: minmax(0, auto) auto 1fr 32px; align-items: center; gap: 12px; padding: 0 12px 0 20px; }
+.vi-nome { font-weight: var(--grassetto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vi-info { font-size: 12px; color: var(--tenue); }
+.vi-testa .tasto { grid-column: 4; width: 32px; height: 32px; }
+.vi-corpo { display: flex; align-items: center; justify-content: center; padding: 8px 64px 24px; min-height: 0; }
+.vi-corpo img, .vi-corpo video { max-width: 100%; max-height: 100%; border-radius: var(--r-binario); box-shadow: var(--ombra-pop); }
+.vi-corpo audio { width: min(520px, 100%); }
+.vi-corpo iframe { width: 100%; height: 100%; border: 0; border-radius: var(--r-binario); background: #fff; }
+.vi-testo { width: min(860px, 100%); max-height: 100%; overflow: auto; margin: 0; padding: 16px; border-radius: var(--r-riquadro); background: var(--sup); color: var(--testo); font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.vi-altro { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.mini.grande { width: 96px; height: 96px; border-radius: var(--r-riquadro); font-size: 18px; }
+.vi-freccia { position: absolute; top: 50%; width: 40px; height: 56px; margin-top: -28px; padding: 0; justify-content: center; font-size: 28px; line-height: 1; background: var(--sup2); }
+.vi-prima { left: 12px; } .vi-dopo { right: 12px; }
+@media (max-width: 480px) { .vi-corpo { padding: 8px 8px 72px; } .vi-freccia { top: auto; bottom: 12px; margin-top: 0; } }
