@@ -1,5 +1,8 @@
-// app.js — la pagina di ThuleFiles: MANDARE (senza link) e RICEVERE (link con #v1.…). Il trasferimento e' condividi.js.
+// app.js — la pagina di ThuleFiles: INVIA e RICEVI (link con #v1.…). Il trasferimento e' condividi.js.
 // Dentro Thule la stessa pagina gira in WebView2 (window.chrome.webview): le richieste diventano anche notifiche di Thule.
+// Invia: a sinistra l'elenco dei link, a destra il link scelto con le schede File · Download · Impostazioni (o un link nuovo da preparare).
+// Ricevi: incollare un link ricevuto; un link aperto nel browser (o passato da Thule) arriva qui da solo.
+// Lingua: italiano se il browser e' in italiano, altrimenti inglese (T(it, en) nel codice, data-en nella pagina).
 "use strict";
 (function () {
   const C = window.ThuleCondividi, $ = id => document.getElementById(id);
@@ -7,76 +10,93 @@
   if (thule) document.documentElement.classList.add("in-thule");
   const avvisaThule = (ev, dati) => { try { if (thule) thule.postMessage(Object.assign({ ev }, dati || {})); } catch (e) {} };
 
+  // ---------------- lingua
+  const lingua = new URLSearchParams(location.search).get("lang");      // ?lang=en o ?lang=it per scegliere a mano
+  const EN = lingua ? lingua === "en" : !/^it\b/i.test(navigator.language || "it");
+  const T = (it, en) => EN ? en : it;
+  const LOC = EN ? "en-GB" : "it-IT";
+  if (EN) {
+    document.documentElement.lang = "en";
+    // data-en: il testo (uno o piu' pezzi separati da |, nell'ordine dei nodi di testo diretti); data-en-placeholder/title/aria
+    document.querySelectorAll("[data-en]").forEach(e => {
+      const pezzi = e.dataset.en.split("|"); let i = 0;
+      Array.from(e.childNodes).forEach(n => { if (n.nodeType === 3 && n.data.trim() && i < pezzi.length) { n.data = pezzi[i++] + (/\s$/.test(n.data) ? " " : ""); } });
+      if (!i) e.textContent = pezzi[0];
+    });
+    document.querySelectorAll("[data-en-placeholder]").forEach(e => { e.placeholder = e.dataset.enPlaceholder; });
+    document.querySelectorAll("[data-en-title]").forEach(e => { e.title = e.dataset.enTitle; });
+    document.querySelectorAll("[data-en-aria]").forEach(e => { e.setAttribute("aria-label", e.dataset.enAria); });
+  }
+
   // ---------------- attrezzi
   const ICONE = {
     "file-import": '<path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M5 13v-8a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-5.5m-9.5 -2h7m-3 -3l3 3l-3 3" />',
+    "file-export": '<path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3" />',
     "alert-triangle": '<path d="M12 9v4" /><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0" /><path d="M12 16h.01" />',
     "check": '<path d="M5 12l5 5l10 -10" />',
     "eye": '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" />',
-    "pencil": '<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" /><path d="M13.5 6.5l4 4" />',
     "ban": '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M5.7 5.7l12.6 12.6" />',
     "settings": '<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" /><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />',
     "device-desktop": '<path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10z" /><path d="M7 20h10" /><path d="M9 16v4" /><path d="M15 16v4" />',
-    "lock": '<path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z" /><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" /><path d="M8 11v-4a4 4 0 1 1 8 0v4" />', "x": '<path d="M18 6l-12 12" /><path d="M6 6l12 12" />',
-    "copy": '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />'
+    "lock": '<path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z" /><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" /><path d="M8 11v-4a4 4 0 1 1 8 0v4" />',
+    "x": '<path d="M18 6l-12 12" /><path d="M6 6l12 12" />',
+    "copy": '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />',
+    "plus": '<path d="M12 5l0 14" /><path d="M5 12l14 0" />',
+    "download": '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 11l5 5l5 -5" /><path d="M12 4l0 12" />',
+    "stack-2": '<path d="M12 4l-8 4l8 4l8 -4l-8 -4" /><path d="M4 12l8 4l8 -4" /><path d="M4 16l8 4l8 -4" />',
+    "refresh": '<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" /><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />'
   };
   const svg = nome => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONE[nome] || "") + "</svg>";
   document.querySelectorAll("[data-ico]").forEach(e => { e.innerHTML = svg(e.dataset.ico); });
   const el = (tag, classe, testo) => { const e = document.createElement(tag); if (classe) e.className = classe; if (testo != null) e.textContent = testo; return e; };
-  const virgola = n => String(n).replace(".", ",");
+  const ico = (nome, misura) => { const s = el("span", "ico ico-" + (misura || 18)); s.innerHTML = svg(nome); return s; };
+  const tasto = (classe, nomeIco, testo, titolo) => { const b = el("button", "tasto " + (classe || "")); b.type = "button"; if (nomeIco) b.appendChild(ico(nomeIco, testo ? 18 : 16)); if (testo) b.appendChild(el("span", "", testo)); if (titolo) { b.title = titolo; if (!testo) b.setAttribute("aria-label", titolo); } return b; };
+  const testoDi = (b, testo) => { const s = b.querySelector("span:not(.ico)"); if (s) s.textContent = testo; else b.textContent = testo; };
+  const virgola = n => EN ? String(n) : String(n).replace(".", ",");
   const misura = b => b < 1048576 ? virgola((b / 1024).toFixed(1)) + " KB" : b < 1073741824 ? virgola((b / 1048576).toFixed(1)) + " MB" : virgola((b / 1073741824).toFixed(2)) + " GB";
   const velocita = b => b >= 1048576 ? virgola((b / 1048576).toFixed(1)) + " MB/s" : Math.round(b / 1024) + " KB/s";
-  const ora = () => new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const ora = () => new Date().toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
+  const nFile = n => n === 1 ? T("1 file", "1 file") : n + " file" + (EN ? "s" : "");
   const browser = ua => {
-    if (!ua) return "browser sconosciuto";
-    const b = ua.includes("Edg/") ? "Edge" : ua.includes("OPR/") ? "Opera" : ua.includes("Firefox/") ? "Firefox" : ua.includes("Chrome/") ? "Chrome" : ua.includes("Safari/") ? "Safari" : "un browser";
+    if (!ua) return T("browser sconosciuto", "unknown browser");
+    const b = ua.includes("Edg/") ? "Edge" : ua.includes("OPR/") ? "Opera" : ua.includes("Firefox/") ? "Firefox" : ua.includes("Chrome/") ? "Chrome" : ua.includes("Safari/") ? "Safari" : T("un browser", "a browser");
     const s = ua.includes("Windows") ? "Windows" : ua.includes("Android") ? "Android" : (ua.includes("iPhone") || ua.includes("iPad")) ? "iOS" : ua.includes("Mac OS") ? "macOS" : ua.includes("Linux") ? "Linux" : "";
-    return b + (s ? " su " + s : "");
+    return b + (s ? T(" su ", " on ") + s : "");
   };
   // l'IP si mostra accorciato (IPv4 93.45.•••.•••, IPv6 solo il primo blocco); intero solo al clic
   const ipNudo = s => { const m = /^([0-9a-fA-F:.]+)/.exec(s || ""); return m && /[.:]/.test(m[1]) ? m[1] : null; };
   const ipCorto = s => {
-    const ip = ipNudo(s); if (!ip) return s || "sconosciuto";
+    const ip = ipNudo(s); if (!ip) return s || T("sconosciuto", "unknown");
     if (ip.includes(":")) return ip.split(":")[0] + ":…";
     const q = ip.split("."); return q.length === 4 ? q[0] + "." + q[1] + ".•••.•••" : ip;
   };
   const scadeTra = t => {
-    if (!isFinite(t)) return "non scade";
+    if (!isFinite(t)) return T("non scade", "never expires");
     const s = Math.max(0, (t - Date.now()) / 1000);
-    return s < 3600 ? "scade tra " + Math.max(1, Math.round(s / 60)) + " min" : s < 172800 ? "scade tra " + Math.round(s / 3600) + " h" : "scade tra " + Math.round(s / 86400) + " giorni";
+    const v = s < 3600 ? Math.max(1, Math.round(s / 60)) + " min" : s < 172800 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + T(" giorni", " days");
+    return T("scade tra ", "expires in ") + v;
   };
   // il paese: dal database offline di DB-IP, caricato alla prima richiesta (paesi.js); senza database, niente paese
   const Paesi = { trova: () => null, carica: () => {} };
-  function bandiera(codice) {
-    const c = el("span", "chip-paese", codice); c.title = codice; return c;
-  }
-  // segmenti: la pillola scorre sotto la voce scelta (--n voci, --i la scelta)
-  function segmenti(id) {
-    const s = $(id), voci = Array.from(s.querySelectorAll("button"));
-    const metti = b => { voci.forEach(v => v.setAttribute("aria-pressed", v === b ? "true" : "false")); s.style.setProperty("--i", voci.indexOf(b)); };
-    s.style.setProperty("--n", voci.length); metti(voci.find(v => v.getAttribute("aria-pressed") === "true") || voci[0]);
-    s.addEventListener("click", e => { const b = e.target.closest("button"); if (b && !s.classList.contains("fermo")) metti(b); });
-    return () => Number(voci.find(v => v.getAttribute("aria-pressed") === "true").dataset.v);
-  }
+  const bandiera = codice => { const c = el("span", "chip-paese", codice); c.title = codice; return c; };
 
-  // i passi in cima (1 · 2 · 3) e le viste che entrano sfumando dal basso (con «riduci animazioni» niente movimento)
-  const passo = (id, n) => $(id) && Array.from($(id).children).forEach((li, i) => { li.className = i + 1 < n ? "fatto" : i + 1 === n ? "ora" : ""; li.querySelector(".n").textContent = i + 1 < n ? "✓" : String(i + 1); });
-  const flusso = (id, stato) => { const f = $(id); if (stato === "via") { if (f.hidden) mostra(f); f.classList.remove("rotta"); } else if (stato === "rotta") f.classList.add("rotta"); else f.hidden = true; };
+  // movimento: le cose nuove entrano dal basso in cascata (28 ms l'una), un numero che cambia fa un piccolo salto
   const mostra = e => { e.hidden = false; e.classList.remove("entra"); void e.offsetWidth; e.classList.add("entra"); };
+  const cascata = box => Array.from(box.children).forEach((r, i) => { r.style.setProperty("--i", Math.min(i, 12)); r.classList.add("in-cascata"); });
+  const numero = (e, v) => { const t = String(v); if (e.textContent === t) return; e.textContent = t; e.classList.remove("salta"); void e.offsetWidth; e.classList.add("salta"); };
+  const lampo = b => { b.classList.remove("lampo"); void b.offsetWidth; b.classList.add("lampo"); setTimeout(() => b.classList.remove("lampo"), 700); };
 
-  // ================= RICEVERE
-  // il pallino in cima: ogni 8 s la pagina chiede al PC di chi manda «ci sei?» (condividi.js, Presenza)
-  const quando = t => {
-    const d = new Date(t), h = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-    if (d.toDateString() === new Date().toDateString()) return "oggi alle " + h;
-    if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return "ieri alle " + h;
-    return d.toLocaleDateString("it-IT", { day: "numeric", month: "long" }) + " alle " + h;
-  };
-  const daQuanto = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "da meno di un minuto" : m < 60 ? "da " + m + " min" : m < 1440 ? "da " + Math.round(m / 60) + " h" : "da " + Math.round(m / 1440) + " giorni"; };
-  const presenza = (tipo, testo, sotto) => {
-    const p = $("presenza"); if (!p.classList.contains(tipo)) { p.className = "presenza " + tipo; p.classList.add("cambia"); }
-    $("presenzaTesto").textContent = testo; $("presenzaSotto").textContent = sotto || ""; $("presenzaSotto").hidden = !sotto;
-  };
+  // una notifica in basso (36 px), con Annulla quando l'azione si puo' disfare
+  let notTimer = null;
+  function notifica(testo, annulla) {
+    let n = $("notifica");
+    if (!n) { n = el("div", "notifica"); n.id = "notifica"; n.setAttribute("role", "status"); document.body.appendChild(n); }
+    n.textContent = ""; n.appendChild(el("span", "", testo));
+    if (annulla) { const b = tasto("piatto piccolo", null, T("Annulla", "Undo")); b.onclick = () => { annulla(); n.classList.remove("su"); }; n.appendChild(b); }
+    n.classList.remove("su"); void n.offsetWidth; n.classList.add("su");
+    clearTimeout(notTimer); notTimer = setTimeout(() => n.classList.remove("su"), annulla ? 6000 : 2600);
+  }
+
   // la miniatura di un file: l'anteprima (JPEG piccolo, solo data URL) o il tipo scritto in un riquadro
   const miniatura = (src, nome) => {
     if (typeof src === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src) && src.length < 40000) { const i = el("img", "mini"); i.src = src; i.alt = ""; return i; }
@@ -98,18 +118,49 @@
       const d = c.toDataURL("image/jpeg", 0.72); return d.length < 40000 ? d : null;
     } catch (e) { return null; }
   }
-  const LINK_NO = { scaduto: "scaduto", revocato: "revocato dal mittente", esaurito: "esaurito: download massimi raggiunti" };
+  const sha256Di = async (f, avanza) => { const sha = new C.Sha256(), P = 8 * 1048576; for (let a = 0; a < f.size; a += P) { sha.aggiungi(new Uint8Array(await f.slice(a, a + P).arrayBuffer())); if (avanza) avanza(Math.min(P, f.size - a)); } return sha.fine(); };
+  const nomeLink = files => files.length ? files[0].nome.split("/").pop() + (files.length > 1 ? T(" e altri ", " and ") + (files.length - 1) + (EN ? " more" : "") : "") : T("Nessun file", "No files");
+
+  // ---------------- Invia | Ricevi: la pillola scorre, la zona cambia
+  let modo = "invia";
+  function scegliModo(v) {
+    modo = v;
+    const s = $("modi"), voci = Array.from(s.querySelectorAll("button"));
+    voci.forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+    s.style.setProperty("--n", 2); s.style.setProperty("--i", v === "invia" ? 0 : 1);
+    const m = $("manda"), r = $("zonaRicevi");
+    if (v === "invia" && m.hidden) { r.hidden = true; mostra(m); requestAnimationFrame(() => { mettiPillola(); mettiEvidenza(); }); }
+    if (v === "ricevi" && r.hidden) { m.hidden = true; mostra(r); if (!ricevendo) $("linkIncollato").focus(); }
+  }
+  $("modi").addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b) scegliModo(b.dataset.v); });
+
+  // ================= RICEVERE
+  // il pallino in cima: ogni 8 s la pagina chiede al PC di chi manda «ci sei?» (condividi.js, Presenza)
+  const quando = t => {
+    const d = new Date(t), h = d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
+    if (d.toDateString() === new Date().toDateString()) return T("oggi alle ", "today at ") + h;
+    if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return T("ieri alle ", "yesterday at ") + h;
+    return d.toLocaleDateString(LOC, { day: "numeric", month: "long" }) + T(" alle ", " at ") + h;
+  };
+  const daQuanto = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? T("da meno di un minuto", "for less than a minute") : T("da ", "for ") + (m < 60 ? m + " min" : m < 1440 ? Math.round(m / 60) + " h" : Math.round(m / 1440) + T(" giorni", " days")); };
+  const presenza = (tipo, testo, sotto) => {
+    const p = $("presenza"); if (!p.classList.contains(tipo)) { p.className = "presenza " + tipo; p.classList.add("cambia"); }
+    $("presenzaTesto").textContent = testo; $("presenzaSotto").textContent = sotto || ""; $("presenzaSotto").hidden = !sotto;
+  };
+  const LINK_NO = { scaduto: T("scaduto", "expired"), revocato: T("revocato dal mittente", "revoked by the sender"), esaurito: T("esaurito: download massimi raggiunti", "used up: maximum downloads reached") };
   function stato(tipo, testo, gesto) {
-    $("stato").hidden = false; $("stato").className = "stato " + tipo;
+    const s = $("stato"); if (s.hidden || !s.classList.contains(tipo)) mostra(s); s.className = "stato entra " + tipo;
     const segno = $("statoSegno"); segno.textContent = "";
     if (tipo === "attesa") segno.appendChild(el("span", "giro")); else if (tipo === "ok") segno.innerHTML = svg("check"); else if (tipo === "errore") segno.innerHTML = svg("x");
     $("statoTesto").textContent = testo;
     const g = $("statoGesto"); g.hidden = !gesto; if (gesto) { g.textContent = gesto.testo; g.onclick = gesto.fai; }
   }
+  let ricevendo = false;
   async function ricevi(link) {
-    $("ricevi").hidden = false;
+    ricevendo = true; scegliModo("ricevi"); $("incolla").hidden = true; mostra($("ricevi"));
+    presenza("cerca", T("Verifica del mittente…", "Checking the sender…"));
     history.replaceState(null, "", location.pathname);      // il segreto esce dall'indirizzo (cronologia, schermo condiviso)
-    let L; try { L = C.leggiLink(link); } catch (e) { stato("errore", "Link non valido o incompleto."); $("chiedi").disabled = true; $("presenza").hidden = true; return; }
+    let L; try { L = C.leggiLink(link); } catch (e) { stato("errore", T("Link non valido o incompleto.", "Invalid or incomplete link.")); $("chiedi").disabled = true; $("presenza").hidden = true; return; }
     // chi ha Thule puo' ricevere li': il link passa a Thule (thule://ricevi#v1.…), che apre ThuleFiles; si scarica solo premendo il tasto
     if (!thule) { $("conThule").hidden = false; $("conThule").onclick = () => { location.href = "thule://ricevi" + link.slice(link.indexOf("#v1.")); }; }
 
@@ -122,17 +173,17 @@
       if (s.acceso) {
         try { localStorage.setItem(chiaveVisto, String(Date.now())); } catch (e) {}
         linkNo = s.no;
-        if (s.no) { presenza("chiuso", "Link " + (LINK_NO[s.no] || "non valido"), "Chiedi un nuovo link al mittente."); if (!avviato) $("chiedi").disabled = true; }
-        else presenza("acceso", "Mittente online", "connesso " + daQuanto(s.da));
+        if (s.no) { presenza("chiuso", T("Link ", "Link ") + (LINK_NO[s.no] || T("non valido", "not valid")), T("Chiedi un nuovo link al mittente.", "Ask the sender for a new link.")); if (!avviato) $("chiedi").disabled = true; }
+        else presenza("acceso", T("Mittente online", "Sender online"), T("Connesso ", "Connected ") + daQuanto(s.da));
         while (aspettaAcceso.length) aspettaAcceso.shift()();
-      } else if (!s.rete) presenza("offline", "Sei offline", "Nuovo tentativo automatico.");
-      else { const v = visto(); presenza("spento", "Mittente offline", (v ? "Ultima volta online " + quando(v) + ". " : "") + "Il download parte appena torna online."); }
-    }).catch(() => presenza("spento", "Stato del mittente non disponibile", ""));
+      } else if (!s.rete) presenza("offline", T("Sei offline", "You are offline"), T("Nuovo tentativo automatico.", "Retrying automatically."));
+      else { const v = visto(); presenza("spento", T("Mittente offline", "Sender offline"), (v ? T("Ultima volta online ", "Last online ") + quando(v) + ". " : "") + T("Il download parte appena torna online.", "The download starts when it is back online.")); }
+    }).catch(() => presenza("spento", T("Stato del mittente non disponibile", "Sender status unavailable"), ""));
     const quandoAcceso = () => acceso && !linkNo ? Promise.resolve() : new Promise(r => aspettaAcceso.push(r));
 
     const parti = async () => {
       const nome = $("nome").value.trim();
-      if (!nome) { stato("errore", "Inserisci il tuo nome."); $("nome").focus(); $("chiedi").addEventListener("click", parti, { once: true }); return; }
+      if (!nome) { stato("errore", T("Inserisci il tuo nome.", "Enter your name.")); $("nome").focus(); $("chiedi").addEventListener("click", parti, { once: true }); return; }
       avviato = true;
       $("rigaNome").hidden = true; $("conThule").hidden = true;
       const sessione = C.b64(C.casuale(12));      // la stessa pagina che si ricollega non conta come un altro scaricamento
@@ -142,36 +193,39 @@
       const totale = () => {
         if (!elenco) return;
         const tot = Array.from(scelti).reduce((s, i) => s + elenco.files[i].misura, 0), ok = Array.from(scelti).reduce((s, i) => s + Math.min(elenco.files[i].misura, ricevuti[i] || 0), 0);
-        $("totaleRicevi").hidden = scelti.size < 2; $("barraTutti").style.width = (tot ? ok * 100 / tot : 0).toFixed(1) + "%";
-        $("testoTutti").textContent = finiti.size + " di " + scelti.size + " file · " + Math.floor(tot ? ok * 100 / tot : 0) + " %";
+        if ($("totaleRicevi").hidden && scelti.size >= 2) mostra($("totaleRicevi"));
+        $("barraTutti").style.width = (tot ? ok * 100 / tot : 0).toFixed(1) + "%";
+        $("testoTutti").textContent = finiti.size + T(" di ", " of ") + nFile(scelti.size) + " · " + Math.floor(tot ? ok * 100 / tot : 0) + " %";
       };
       const statoFile = (i, testo, classe) => { const r = riga(i); if (!r) return; const s = r.querySelector(".stato-file"); s.textContent = testo; s.className = "stato-file " + (classe || ""); };
-      const tasto = i => riga(i) && riga(i).querySelector("button");
+      const tastoDi = i => riga(i) && riga(i).querySelector(".tasto");
       const metti = async (i, perTutti) => {
         try {
           const f = elenco.files[i];
           const scr = perTutti && cartella ? await scrittoreInCartella(cartella, f) : await apriScrittore(f);
-          coda.push({ indice: i, scrittore: scr }); statoFile(i, "in coda", "tenue"); scelti.add(i); totale();
-          const r = riga(i); if (r) { r.classList.remove("errore"); tasto(i).disabled = true; tasto(i).textContent = "Scarica"; }
+          coda.push({ indice: i, scrittore: scr }); statoFile(i, T("In coda", "Queued"), "tenue"); scelti.add(i); totale();
+          const r = riga(i); if (r) { r.classList.remove("errore"); tastoDi(i).disabled = true; testoDi(tastoDi(i), T("Scarica", "Download")); }
           while (attese.length && coda.length) attese.shift()(coda.shift());
-        } catch (e) { if (e && e.name !== "AbortError") stato("errore", "Salvataggio non riuscito: " + e.message); }
+        } catch (e) { if (e && e.name !== "AbortError") stato("errore", T("Salvataggio non riuscito: ", "Could not save: ") + e.message); }
       };
       const disegnaElenco = m => {
         const tot = m.files.reduce((s, x) => s + x.misura, 0);
-        $("sommarioFile").textContent = (m.files.length === 1 ? "1 file" : m.files.length + " file") + " · " + misura(tot); mostra($("testaElenco"));
-        const box = $("elencoFile"); mostra(box); box.textContent = "";
+        numero($("contoFile"), m.files.length); $("misuraFile").textContent = misura(tot); mostra($("testaElenco"));
+        const box = $("elencoFile"); box.hidden = false; box.textContent = "";
         m.files.forEach((f, i) => {
-          const r = el("div", "file-riga"), b = el("button", "tasto piccolo", "Scarica"); b.type = "button";
+          const r = el("div", "file-riga riga-ricevi"), testi = el("span", "fr-testi"), b = tasto("piccolo", "download", T("Scarica", "Download"), T("Scegli dove salvarlo", "Choose where to save it"));
+          testi.append(el("span", "nome", f.nome), el("span", "stato-file tenue", T("Pronto", "Ready")));
           const bar = el("div", "barra"); bar.appendChild(el("div"));
-          r.append(miniatura(f.anteprima, f.nome), el("span", "nome", f.nome), el("span", "num tenue", misura(f.misura)), el("span", "stato-file tenue", "pronto"), b, bar); r.style.animationDelay = (i * 40) + "ms";
-          r.title = f.nome + "\nDoppio clic per scaricare\nSHA-256 " + f.sha256; b.onclick = () => metti(i, false); box.appendChild(r);
-          r.addEventListener("dblclick", ev => { if (!ev.target.closest("button") && !b.disabled && b.style.visibility !== "hidden") metti(i, false); });
+          r.append(miniatura(f.anteprima, f.nome), testi, el("span", "num misura-col", misura(f.misura)), b, bar);
+          r.title = f.nome + "\n" + T("Doppio clic per scaricare", "Double-click to download") + "\nSHA-256 " + f.sha256; b.onclick = () => metti(i, false); box.appendChild(r);
+          r.addEventListener("dblclick", ev => { if (!ev.target.closest("button") && !b.disabled && !r.classList.contains("finito")) metti(i, false); });
         });
+        cascata(box);
         $("tutti").hidden = m.files.length < 2;
         $("tutti").onclick = async () => {
           if (window.showDirectoryPicker) { try { cartella = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { if (e && e.name === "AbortError") return; } }
           $("tutti").disabled = true;
-          for (let i = 0; i < m.files.length; i++) if (!tasto(i).disabled && !finiti.has(i)) await metti(i, true);
+          for (let i = 0; i < m.files.length; i++) if (!tastoDi(i).disabled && !finiti.has(i)) await metti(i, true);
         };
       };
       // dopo una caduta: i file finiti restano; quello a meta' torna in coda da solo (con la cartella) o col suo tasto «Riprendi»
@@ -180,7 +234,7 @@
           if (!scelti.has(i) || finiti.has(i) || coda.some(c => c.indice === i)) continue;
           ricevuti[i] = 0;
           if (cartella) await metti(i, true);
-          else { const b = tasto(i); b.disabled = false; b.textContent = "Riprendi"; b.style.visibility = ""; statoFile(i, "interrotto", "errore"); }
+          else { const b = tastoDi(i); b.disabled = false; testoDi(b, T("Riprendi", "Resume")); statoFile(i, T("Interrotto", "Interrupted"), "errore"); }
         }
         totale();
       };
@@ -188,68 +242,68 @@
       let t0 = 0, cadute = 0;
       for (;;) {
         if (!(acceso && !linkNo) && !linkNo) {
-          stato("attesa", acceso === false ? "In attesa che il mittente torni online. Lascia aperta la pagina." : "Verifica del mittente…");
+          stato("attesa", acceso === false ? T("Mittente offline. Il download parte appena torna online.", "Sender offline. The download starts when it is back online.") : T("Verifica del mittente…", "Checking the sender…"));
           await quandoAcceso();
         }
-        if (linkNo) { stato("errore", "Link " + (LINK_NO[linkNo] || "non valido") + ". Chiedine uno nuovo al mittente."); return; }
+        if (linkNo) { stato("errore", T("Link ", "Link ") + (LINK_NO[linkNo] || T("non valido", "not valid")) + T(". Chiedine uno nuovo al mittente.", ". Ask the sender for a new one.")); return; }
         const esito = await C.Ricevente({
           link, nome, sessione,
-          stato: (t, tipo) => { if (tipo === "attesa") stato("attesa", "In attesa di conferma dal mittente…"); else if (!t.startsWith("Scarico")) stato("attesa", elenco ? "Riconnessione…" : "Connessione…"); },
+          stato: (t, tipo) => { if (tipo === "attesa") stato("attesa", T("In attesa di conferma dal mittente…", "Waiting for the sender to approve…")); else if (!t.startsWith("Scarico")) stato("attesa", elenco ? T("Riconnessione…", "Reconnecting…") : T("Connessione…", "Connecting…")); },
           elenco: m => {
             const uguale = elenco && elenco.files.length === m.files.length && elenco.files.every((f, i) => f.sha256 === m.files[i].sha256);
             elenco = m;
             if (!uguale) disegnaElenco(m);
-            if (coda.length || attese.length) stato("attesa", "Riconnesso, ripresa del download.");
-            else stato("ok", m.files.length > 1 ? "Pronto. Scegli i file o «Scarica tutto»." : "Pronto. Scegli dove salvarlo.");
+            if (coda.length || attese.length) stato("attesa", T("Riconnesso, ripresa del download.", "Reconnected, resuming the download."));
+            else stato("ok", T("Pronto per il download.", "Ready to download."));
           },
           // il prossimo file da scaricare; quando la coda e' vuota e non si aspetta altro, si chiude
           prossimoFile: () => new Promise(ok => {
             if (coda.length) return ok(coda.shift());
-            const restano = elenco && elenco.files.some((f, i) => !finiti.has(i) && !tasto(i).disabled);
+            const restano = elenco && elenco.files.some((f, i) => !finiti.has(i) && !tastoDi(i).disabled);
             if (!restano) return ok(null);
             attese.push(ok);
           }),
           avanzamento: (fatti, tot, f, i) => {
             if (fatti <= 16) t0 = Date.now();
             const pc = fatti * 100 / tot, s = (Date.now() - t0) / 1000, byte = Math.min(f.misura, fatti * (elenco.pezzo || 65536));
-            statoFile(i, Math.floor(pc) + " %" + (s > 0.5 ? " · " + velocita(byte / s) : ""), "");
+            statoFile(i, Math.floor(pc) + " %" + (s > 0.5 ? " · " + velocita(byte / s) : ""), "corre");
             const r = riga(i); if (r) { const b = r.querySelector(".barra"); b.classList.add("attiva"); b.firstChild.style.width = pc.toFixed(1) + "%"; }
-            ricevuti[i] = byte; totale(); $("totaleRicevi").querySelector(".barra").classList.add("attiva"); flusso("flussoRicevi", "via");
-            stato("attesa", "Download di «" + f.nome + "»…");
+            ricevuti[i] = byte; totale(); $("totaleRicevi").querySelector(".barra").classList.add("attiva"); flusso($("flussoRicevi"), "via");
+            stato("attesa", T("Download di «", "Downloading “") + f.nome + T("»…", "”…"));
           },
           esitoFile: (i, ok, sha, perche) => {
             const r = riga(i); if (r) r.querySelector(".barra").classList.remove("attiva");
             if (perche === "caduto") return;        // se ne occupa rimetti()
-            statoFile(i, ok ? "✓ verificato" : perche === "manomesso" ? "✕ corrotto, scartato" : "✕ errore", ok ? "ok" : "errore");
-            if (r) { r.classList.add(ok ? "finito" : "errore"); if (ok) tasto(i).style.visibility = "hidden"; }
+            statoFile(i, ok ? T("Verificato", "Verified") : perche === "manomesso" ? T("Corrotto, scartato", "Corrupted, discarded") : T("Errore", "Error"), ok ? "ok" : "errore");
+            if (r) r.classList.add(ok ? "finito" : "errore");
             if (ok) { finiti.add(i); ricevuti[i] = elenco.files[i].misura; totale(); }
           }
         });
-        document.querySelectorAll(".barra.attiva").forEach(b => b.classList.remove("attiva"));
-        flusso("flussoRicevi", ["caduto", "non-raggiungibile"].includes(esito.perche) && !$("flussoRicevi").hidden ? "rotta" : "via-no");
-        if (esito.ok) { stato("ok", "Completato. Integrità verificata (SHA-256)."); $("statoSegno").classList.add("pop"); $("tutti").hidden = true; return; }
+        document.querySelectorAll("#ricevi .barra.attiva").forEach(b => b.classList.remove("attiva"));
+        flusso($("flussoRicevi"), ["caduto", "non-raggiungibile"].includes(esito.perche) && !$("flussoRicevi").hidden ? "rotta" : "fermo");
+        if (esito.ok) { stato("ok", T("Completato. Integrità verificata (SHA-256).", "Done. Integrity verified (SHA-256).")); $("statoSegno").classList.add("pop"); $("tutti").hidden = true; return; }
         // collegamento caduto, o PC di chi manda sparito: si riprova da soli. Acceso ma irraggiungibile per 3 volte: e' la rete
         const ripetibile = ["caduto", "non-raggiungibile"].includes(esito.perche) || /broker|segnalazione|collegamento/.test(esito.perche);
+        const riprova = { testo: T("Riprova", "Retry"), fai: () => location.reload() };
         if (ripetibile) {
           cadute++;
           if (esito.perche === "non-raggiungibile" && acceso && cadute >= 3) {
-            stato("errore", "Connessione diretta bloccata dalla rete (frequente su reti aziendali o mobili). Prova da un'altra rete.", { testo: "Riprova", fai: () => location.reload() });
+            stato("errore", T("Connessione diretta bloccata dalla rete (frequente su reti aziendali o mobili). Prova da un'altra rete.", "Direct connection blocked by the network (common on company or mobile networks). Try another network."), riprova);
             return;
           }
           await rimetti();
-          stato("attesa", elenco ? "Connessione persa. I file completati sono salvi, ripresa automatica…" : "Nessuna risposta, nuovo tentativo…");
+          stato("attesa", elenco ? T("Connessione persa. File completati salvati, ripresa automatica…", "Connection lost. Finished files are saved, resuming…") : T("Nessuna risposta, nuovo tentativo…", "No answer, retrying…"));
           await new Promise(r => setTimeout(r, 3000));
           continue;
         }
-        const riprova = { testo: "Riprova", fai: () => location.reload() };
         const errori = {
-          rifiutato: ["Il mittente ha rifiutato la richiesta."],
-          scaduto: ["Link scaduto. Chiedine uno nuovo al mittente."], revocato: ["Link revocato dal mittente."],
-          esaurito: ["Download massimi raggiunti. Chiedi un nuovo link."],
-          manomesso: ["Un file non ha superato la verifica di integrità ed è stato scartato.", riprova],
-          interrotto: ["Download interrotto dal mittente.", riprova],
-          segreto: ["Link non valido."], annullato: ["Nessun file selezionato.", riprova] };
-        const e = errori[esito.perche] || ["Errore: " + esito.perche + ".", riprova];
+          rifiutato: [T("Il mittente ha rifiutato la richiesta.", "The sender declined the request.")],
+          scaduto: [T("Link scaduto. Chiedine uno nuovo al mittente.", "Link expired. Ask the sender for a new one.")], revocato: [T("Link revocato dal mittente.", "Link revoked by the sender.")],
+          esaurito: [T("Download massimi raggiunti. Chiedi un nuovo link.", "Maximum downloads reached. Ask for a new link.")],
+          manomesso: [T("Un file non ha superato la verifica di integrità ed è stato scartato.", "A file failed the integrity check and was discarded."), riprova],
+          interrotto: [T("Download interrotto dal mittente.", "Download stopped by the sender."), riprova],
+          segreto: [T("Link non valido.", "Invalid link.")], annullato: [T("Nessun file selezionato.", "No file selected."), riprova] };
+        const e = errori[esito.perche] || [T("Errore: ", "Error: ") + esito.perche + ".", riprova];
         stato("errore", e[0], e[1]);
         return;
       }
@@ -258,6 +312,26 @@
     $("nome").addEventListener("keydown", e => { if (e.key === "Enter") $("chiedi").click(); });
     $("nome").focus();
   }
+  // il flusso: due PC e i pacchetti che corrono dall'uno all'altro mentre arrivano dati
+  const flusso = (f, st) => { if (st === "via") { if (f.hidden) mostra(f); f.classList.remove("rotta"); } else if (st === "rotta") f.classList.add("rotta"); else f.hidden = true; };
+
+  // un link incollato (o arrivato da Thule): si controlla e si apre in Ricevi; uno alla volta per pagina
+  function apriRicevuto(testo) {
+    const t = String(testo || "").trim(), i = t.indexOf("#v1."), h = i >= 0 ? t.slice(i) : "#" + t;
+    try { C.leggiLink(h); } catch (e) { $("incollaErrore").hidden = false; $("incolla").classList.remove("scuoti"); void $("incolla").offsetWidth; $("incolla").classList.add("scuoti"); return false; }
+    $("incollaErrore").hidden = true;
+    if (ricevendo) { scegliModo("ricevi"); notifica(T("Un download è già aperto in questa pagina.", "A download is already open on this page.")); return false; }
+    ricevi(h); return true;
+  }
+  $("apriLink").addEventListener("click", () => apriRicevuto($("linkIncollato").value));
+  $("linkIncollato").addEventListener("keydown", e => { if (e.key === "Enter") $("apriLink").click(); });
+  $("linkIncollato").addEventListener("input", () => { $("incollaErrore").hidden = true; });
+  // Ctrl+V di un link ovunque nella zona Ricevi: si apre subito
+  document.addEventListener("paste", e => {
+    if (modo !== "ricevi" || ricevendo || !e.clipboardData) return;
+    const t = e.clipboardData.getData("text"); if (!t || t.indexOf("#v1.") < 0) return;
+    e.preventDefault(); $("linkIncollato").value = t.trim(); apriRicevuto(t);
+  });
 
   // tutti i file in una cartella scelta una volta (Chromium); altrove ogni file si salva da se'
   async function scrittoreInCartella(dir, f) {
@@ -285,12 +359,12 @@
       const f = document.createElement("iframe"); f.hidden = true; f.src = "scarica/" + id; document.body.appendChild(f);
       return { scrivi: async u => canale.port1.postMessage(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength)), chiudi: async () => canale.port1.postMessage("fine"), annulla: async () => canale.port1.postMessage("annulla") };
     }
-    if (m.misura > 500 * 1048576) throw new Error("questo browser non sa salvare file così grandi: prova con Chrome o Edge");
+    if (m.misura > 500 * 1048576) throw new Error(T("questo browser non sa salvare file così grandi: prova con Chrome o Edge", "this browser cannot save files this large: try Chrome or Edge"));
     const pezzi = [];
     return { scrivi: async u => pezzi.push(u.slice()), chiudi: async () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(pezzi, { type: tipoDi(m.nome) })); a.download = m.nome.split("/").pop(); a.click(); }, annulla: async () => { pezzi.length = 0; } };
   }
 
-  // ================= MANDARE
+  // ================= INVIARE
   // Le condivisioni si RICORDANO (IndexedDB, solo su questo PC): chiave, scadenza, conteggi e il riferimento ai file su disco
   // (FileSystemFileHandle), mai una copia. Riaprendo ThuleFiles ripartono da sole; se il browser vuole il permesso di rileggere
   // i file, basta un clic su «Riprendi». Revocate, scadute o esaurite si cancellano.
@@ -305,38 +379,55 @@
     };
   })();
   const chiusa = c => c.revocata ? "revocato" : Date.now() > c.scade ? "scaduto" : (c.max > 0 && c.scaricati >= c.max) ? "esaurito" : null;
-  const tutteLeCondivisioni = new Map();     // id -> { c, attiva, inCorso() }
+  const PAROLA_CHIUSA = { revocato: T("Revocato", "Revoked"), scaduto: T("Scaduto", "Expired"), esaurito: T("Esaurito", "Used up") };
+  const Links = new Map();          // id -> L: { c, elenco, attiva, aperti, persone, perReq, registro, scelti, scheda, riga }
+  let sel = null;                    // il link mostrato a destra (null: si prepara un link nuovo)
+  const indirizzoPagina = () => location.origin === "https://thule.condividi" ? "https://dakrigh.github.io/thulefiles/" : location.origin + location.pathname;
+  const inCorso = L => L.aperti.size;
+  const inAttesa = L => Array.from(L.persone.values()).filter(p => p.stato === "attesa").length;
   const avvisaAttive = () => {
-    let n = 0, salvate = 0; for (const x of tutteLeCondivisioni.values()) { if (!chiusa(x.c) || x.inCorso() > 0) n++; if (!chiusa(x.c)) salvate++; }
+    let n = 0, salvate = 0, attesa = 0; for (const L of Links.values()) { if (!chiusa(L.c) || inCorso(L) > 0) n++; if (!chiusa(L.c)) salvate++; attesa += inAttesa(L); }
     avvisaThule("attive", { n, salvate });
-    $("testaCondivisioni").hidden = tutteLeCondivisioni.size === 0;
-    $("sommarioCondivisioni").textContent = n === 1 ? "1 link attivo" : n + " link attivi";
+    const b = $("badgeInvia"); if (attesa && b.hidden) { b.hidden = false; b.classList.add("salta"); } b.hidden = !attesa; if (attesa) numero(b, attesa);
   };
+  // Copia link: il gesto principale. Lampo verde, la spunta e «Copiato» per un attimo
+  let copiaTimer = null;
+  async function copia(link) {
+    let ok = true; try { await navigator.clipboard.writeText(link); } catch (e) { ok = false; }
+    avvisaThule("link", { link });
+    const b = $("dtCopia");
+    if (!ok && !thule) { $("dtLink").focus(); $("dtLink").select(); notifica(T("Copia non permessa: premi Ctrl+C.", "Copy not allowed: press Ctrl+C.")); return; }
+    b.classList.add("copiato"); b.querySelector(".ico").innerHTML = svg("check"); testoDi(b, T("Copiato", "Copied")); lampo(b);
+    clearTimeout(copiaTimer); copiaTimer = setTimeout(() => { b.classList.remove("copiato"); b.querySelector(".ico").innerHTML = svg("copy"); testoDi(b, T("Copia link", "Copy link")); }, 1600);
+  }
 
   function manda() {
-    $("manda").hidden = false;
     const durata = () => Number($("durata").value), massimo = () => Number($("massimo").value);
     let files = [];
-    const preparando = () => !$("prepara").hidden;
-    // «Chiedi prima di mandare»: spento di default (chi ha il link scarica subito); con scadenza «Mai» si accende da solo
-    $("durata").addEventListener("change", () => { if (durata() === 0) $("chiediPrima").checked = true; });
-    $("incolla").hidden = !thule;      // nel browser un link si apre dalla barra degli indirizzi; in Thule si incolla qui
-    const disegnaScelti = () => {
+    const preparando = () => modo === "invia" && !$("prepara").hidden;
+    const riassunto = () => { $("avRiassunto").textContent = $("durata").selectedOptions[0].textContent + " · " + (massimo() ? massimo() + " download" : T("download illimitati", "unlimited downloads")) + ($("chiediPrima").checked ? T(" · con conferma", " · with approval") : ""); };
+    $("durata").addEventListener("change", riassunto); $("massimo").addEventListener("change", riassunto); $("chiediPrima").addEventListener("change", riassunto); riassunto();
+    // la ricerca nella colonna: filtra i link per nome dei file (compare da 3 link in su)
+    $("cercaLink").addEventListener("input", filtraLink);
+    $("cercaLink").addEventListener("keydown", e => { if (e.key === "Escape") { $("cercaLink").value = ""; filtraLink(); } });
+    const disegnaScelti = nuovi => {
       const box = $("scelti"); box.textContent = "";
       files.forEach((f, i) => {
-        const r = el("div", "file-riga"), x = el("button", "tasto piatto icona", null); x.type = "button"; x.title = "Togli"; x.innerHTML = svg("x"); x.querySelector("svg").setAttribute("width", "16");
+        const r = el("div", "file-riga riga-scelta"), x = tasto("piatto icona", "x", null, T("Togli ", "Remove ") + f.name);
         x.onclick = () => { files.splice(i, 1); disegnaScelti(); };
-        r.append(miniatura(f._mini, f.name), el("span", "nome", f.name), el("span", "num tenue", misura(f.size)), el("span", ""), x); r.title = f.name; box.appendChild(r);
+        r.append(miniatura(f._mini, f.name), el("span", "nome", f.name), el("span", "num misura-col", misura(f.size)), x); r.title = f.name;
+        if (nuovi && nuovi.includes(f)) { r.classList.add("in-cascata"); r.style.setProperty("--i", Math.min(12, nuovi.indexOf(f))); }
+        box.appendChild(r);
       });
-      $("testaScelti").hidden = !files.length; $("sommarioScelti").textContent = files.length + " file · " + misura(files.reduce((s, x) => s + x.size, 0));
+      $("testaScelti").hidden = !files.length; numero($("contoScelti"), files.length); $("misuraScelti").textContent = misura(files.reduce((s, x) => s + x.size, 0));
       $("rilascio").hidden = files.length > 0; $("scelti").hidden = !files.length; $("aggiungi").hidden = !files.length; $("crea").disabled = !files.length;
     };
-    $("togliTutti").addEventListener("click", () => { files = []; disegnaScelti(); });
+    $("togliTutti").addEventListener("click", () => { const via = files; files = []; disegnaScelti(); notifica(T(nFile(via.length) + (via.length === 1 ? " tolto" : " tolti"), nFile(via.length) + " removed"), () => { files = via; disegnaScelti(); }); });
     // ogni File puo' portare la sua «maniglia» (FileSystemFileHandle): e' quella che permette di riprendere dopo un riavvio
     const aggiungi = lista => {
       const nuovi = []; for (const f of lista) if (!files.some(g => g.name === f.name && g.size === f.size)) { files.push(f); nuovi.push(f); }
-      disegnaScelti();
-      (async () => { for (const f of nuovi.slice(0, 40)) { const m = await faiMiniatura(f); if (m) { f._mini = m; disegnaScelti(); } } })();
+      disegnaScelti(nuovi);
+      (async () => { for (const f of nuovi.slice(0, 40)) { const m = await faiMiniatura(f); if (m) { f._mini = m; const i = files.indexOf(f), r = $("scelti").children[i]; if (r) r.replaceChild(miniatura(m, f.name), r.firstChild); } } })();
     };
     const daManiglie = async maniglie => {
       const presi = [];
@@ -345,90 +436,359 @@
         for await (const x of h.values()) await leggi(x, (cammino ? cammino + "/" : "") + h.name);
       };
       for (const h of maniglie) await leggi(h, "");
-      aggiungi(presi);
+      return presi;
     };
     // scegliere: Esplora file con le maniglie (Chrome, Edge, Thule); altrove il classico input
-    const scegli = async () => {
-      if (!preparando()) return;
-      if (window.showOpenFilePicker) { try { await daManiglie(await window.showOpenFilePicker({ multiple: true })); } catch (e) { if (e && e.name !== "AbortError") $("file").click(); } return; }
-      $("file").click();
+    const scegliFile = async () => {
+      if (window.showOpenFilePicker) { try { return await daManiglie(await window.showOpenFilePicker({ multiple: true })); } catch (e) { if (e && e.name === "AbortError") return []; } }
+      return new Promise(ok => { const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.onchange = () => ok(Array.from(i.files)); i.click(); });
     };
+    const scegli = async () => { if (preparando()) aggiungi(await scegliFile()); };
     ["rilascio", "aggiungi"].forEach(id => $(id).addEventListener("click", e => { if (window.showOpenFilePicker) { e.preventDefault(); scegli(); } }));
     $("file").addEventListener("change", e => { aggiungi(Array.from(e.target.files)); e.target.value = ""; });
-    // trascinare file o cartelle OVUNQUE nella pagina: un velo grande dice dove rilasciarli; le cartelle si aprono e si prendono tutti i file
+    // trascinare file o cartelle OVUNQUE nella pagina: un velo grande dice dove vanno (nel link nuovo, o nel link aperto a destra)
     const conFile = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
-    document.addEventListener("dragover", e => { e.preventDefault(); if (!preparando() || !conFile(e)) { if (e.dataTransfer) e.dataTransfer.dropEffect = "none"; return; } e.dataTransfer.dropEffect = "copy"; document.body.classList.add("trascina"); $("veloRilascio").hidden = false; });
+    const dove = () => preparando() ? "nuovo" : (modo === "invia" && sel && Links.get(sel) && !chiusa(Links.get(sel).c)) ? "link" : null;
+    document.addEventListener("dragover", e => {
+      e.preventDefault(); const d = dove();
+      if (!d || !conFile(e)) { if (e.dataTransfer) e.dataTransfer.dropEffect = "none"; return; }
+      e.dataTransfer.dropEffect = "copy"; document.body.classList.add("trascina");
+      if ($("veloRilascio").hidden) { $("veloRilascio").querySelector("b").textContent = d === "nuovo" ? T("Rilascia per aggiungere", "Drop to add") : T("Aggiungi al link", "Add to this link"); $("veloRilascio").hidden = false; }
+    });
     const via = () => { document.body.classList.remove("trascina"); $("veloRilascio").hidden = true; };
     document.addEventListener("dragleave", e => { if (!e.relatedTarget) via(); });
     document.addEventListener("drop", async e => {
-      e.preventDefault(); via(); if (!preparando() || !conFile(e)) return;
+      e.preventDefault(); via(); const d = dove(); if (!d || !conFile(e)) return;
       const items = Array.from(e.dataTransfer.items || []).filter(i => i.kind === "file");
       // le maniglie vanno chieste subito, dentro l'evento
       const promesse = items.map(i => i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : null);
       const piatti = Array.from(e.dataTransfer.files), voci = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry());
       const maniglie = (await Promise.all(promesse)).filter(Boolean);
-      if (maniglie.length && maniglie.length === items.length) { await daManiglie(maniglie); return; }
-      if (!voci.some(v => v && v.isDirectory)) { aggiungi(piatti); return; }
-      const presi = [];
-      const leggiVoce = async (v, cammino) => {
-        if (v.isFile) { const f = await new Promise((ok, ko) => v.file(ok, ko)); presi.push(cammino ? new File([f], cammino + "/" + f.name, { type: f.type, lastModified: f.lastModified }) : f); return; }
-        const lettore = v.createReader(); let pezzo;
-        do { pezzo = await new Promise((ok, ko) => lettore.readEntries(ok, ko)); for (const x of pezzo) await leggiVoce(x, (cammino ? cammino + "/" : "") + v.name); } while (pezzo.length);
-      };
-      for (const v of voci) if (v) await leggiVoce(v, "");
-      aggiungi(presi);
+      let presi;
+      if (maniglie.length && maniglie.length === items.length) presi = await daManiglie(maniglie);
+      else if (!voci.some(v => v && v.isDirectory)) presi = piatti;
+      else {
+        presi = [];
+        const leggiVoce = async (v, cammino) => {
+          if (v.isFile) { const f = await new Promise((ok, ko) => v.file(ok, ko)); presi.push(cammino ? new File([f], cammino + "/" + f.name, { type: f.type, lastModified: f.lastModified }) : f); return; }
+          const lettore = v.createReader(); let pezzo;
+          do { pezzo = await new Promise((ok, ko) => lettore.readEntries(ok, ko)); for (const x of pezzo) await leggiVoce(x, (cammino ? cammino + "/" : "") + v.name); } while (pezzo.length);
+        };
+        for (const v of voci) if (v) await leggiVoce(v, "");
+      }
+      if (d === "nuovo") aggiungi(presi); else aggiungiAlLink(Links.get(sel), presi);
     });
     // Ctrl+V: i file copiati in Esplora risorse si incollano qui
-    document.addEventListener("paste", e => { if (!preparando() || !e.clipboardData || !e.clipboardData.files.length) return; e.preventDefault(); aggiungi(Array.from(e.clipboardData.files)); });
-    // doppio clic sulla lista: si apre Esplora file per aggiungerne altri; Invio o Spazio sulla zona di rilascio fanno come il clic
-    $("scelti").addEventListener("dblclick", e => { if (!e.target.closest("button")) scegli(); });
-    $("rilascio").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); scegli(); } });
-    // un link ricevuto, incollato qui (dentro Thule non c'e' la barra degli indirizzi): si apre in modo ricevi
-    $("apriLink").addEventListener("click", () => {
-      const t = $("linkIncollato").value.trim(), i = t.indexOf("#v1.");
-      try { C.leggiLink(i >= 0 ? t.slice(i) : t); } catch (e) { $("linkIncollato").value = ""; $("linkIncollato").placeholder = "Non è un link di ThuleFiles"; return; }
-      $("manda").hidden = true; ricevi(i >= 0 ? t.slice(i) : "#" + t);
+    document.addEventListener("paste", e => {
+      if (!e.clipboardData || !e.clipboardData.files.length) return; const d = dove(); if (!d) return;
+      e.preventDefault(); const presi = Array.from(e.clipboardData.files); if (d === "nuovo") aggiungi(presi); else aggiungiAlLink(Links.get(sel), presi);
     });
-    // «+ Un altro link»: si torna a scegliere i file; le condivisioni aperte continuano sotto
-    const apriPrepara = () => {
-      files = []; disegnaScelti(); $("crea").textContent = "Crea link";
-      mostra($("prepara")); $("incolla").hidden = !thule; $("nuovo").hidden = true;
-      $("prepara").scrollIntoView({ behavior: "smooth", block: "start" });
+    // doppio clic sulla lista: Esplora file per aggiungerne altri; Invio o Spazio sulla zona di rilascio fanno come il clic
+    $("scelti").addEventListener("dblclick", e => { if (!e.target.closest("button")) scegli(); });
+    ["rilascio", "aggiungi"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (window.showOpenFilePicker) scegli(); else $("file").click(); } }));
+
+    // «Nuovo»: a destra si prepara un altro link; i link aperti restano a sinistra
+    apriPrepara = () => {
+      files = []; disegnaScelti(); testoDi($("crea"), T("Crea link", "Create link"));
+      sel = null; disegnaColonna(); $("dettaglio").hidden = true; mostra($("prepara"));
+      $("preparaTesta").hidden = !Links.size; $("annullaNuovo").hidden = !Links.size;
+      if (window.matchMedia("(max-width: 699px)").matches) $("prepara").scrollIntoView({ behavior: "smooth", block: "start" });
     };
     $("nuovo").addEventListener("click", apriPrepara);
+    $("annullaNuovo").addEventListener("click", () => { const primo = Links.keys().next().value; if (primo) scegliLink(primo); });
 
     $("crea").addEventListener("click", async () => {
       if (!files.length) return;
       $("crea").disabled = true;
       const chiedere = $("chiediPrima").checked;
-      const totale = files.reduce((s, f) => s + f.size, 0), P = 8 * 1048576; let fatto = 0;
+      const totale = files.reduce((s, f) => s + f.size, 0); let fatto = 0;
       const voci = [];
       for (const f of files) {
-        const sha = new C.Sha256();
-        for (let a = 0; a < f.size; a += P) { sha.aggiungi(new Uint8Array(await f.slice(a, a + P).arrayBuffer())); fatto += Math.min(P, f.size - a); $("crea").textContent = "Preparazione " + Math.round(fatto * 100 / Math.max(1, totale)) + " %"; }
-        voci.push({ nome: f.name, misura: f.size, sha256: sha.fine(), ultima: f.lastModified, maniglia: f._maniglia || null, anteprima: f._mini || null, file: f });
+        const sha = await sha256Di(f, n => { fatto += n; testoDi($("crea"), T("Preparazione ", "Preparing ") + Math.round(fatto * 100 / Math.max(1, totale)) + " %"); });
+        voci.push({ nome: f.name, misura: f.size, sha256: sha, ultima: f.lastModified, maniglia: f._maniglia || null, anteprima: f._mini || null, file: f });
       }
       const id = C.b64(C.casuale(16)), segreto = C.b64(C.casuale(32));
       // il link porta sempre alla pagina pubblica: dentro Thule la pagina gira su https://thule.condividi/, che esiste solo li'
-      const link = C.faiLink(location.origin === "https://thule.condividi" ? "https://dakrigh.github.io/thulefiles/" : location.origin + location.pathname, id, segreto);
-      // «Mai»: va bene perché si puo' far chiedere ogni volta (si accende da solo), e la revoca resta sempre
+      const link = C.faiLink(indirizzoPagina(), id, segreto);
       const c = { id, segreto, link, creata: Date.now(), durata: durata(), scade: durata() > 0 ? Date.now() + durata() * 1000 : Infinity, max: massimo(), scaricati: 0, revocata: false, chiedere, sessioni: [],
         files: voci.map(v => ({ nome: v.nome, misura: v.misura, sha256: v.sha256, ultima: v.ultima, maniglia: v.maniglia, anteprima: v.anteprima })) };
-      $("prepara").hidden = true; $("incolla").hidden = true; $("nuovo").hidden = false;
-      try { await navigator.clipboard.writeText(link); } catch (e) {}
-      avvisaThule("link", { link });
+      files = [];
       avviaCondivisione(c, voci.map(v => Object.assign({}, v, { leggi: async (a, b) => new Uint8Array(await v.file.slice(a, b).arrayBuffer()) })), false);
+      copia(link);      // il link e' gia' negli appunti: il tasto lo dice
     });
 
+    // il dettaglio del link: schede, comandi, impostazioni (uno solo, mostra il link scelto)
+    preparaDettaglio(scegliFile);
     riprendiSalvate();
+    window.addEventListener("resize", () => { mettiPillola(); mettiEvidenza(); });
+  }
+  let apriPrepara = () => {};
+
+  // ---- la colonna dei link: una riga per link (miniatura col pallino della presenza, nome, stato), la scelta e' una pillola che scorre
+  function rigaLink(L) {
+    const r = el("button", "voce-link"); r.type = "button"; r.setAttribute("role", "option");
+    const mini = el("span", "vl-mini"); mini.append(miniatura(L.elenco[0] && L.elenco[0].anteprima, L.elenco[0] && L.elenco[0].nome), el("span", "pallino"));
+    const testi = el("span", "vl-testi"), nome = el("span", "vl-nome"), sotto = el("span", "vl-sotto");
+    testi.append(nome, sotto);
+    const badge = el("span", "badge"); badge.hidden = true; badge.title = T("Richieste da confermare", "Requests to approve");
+    const bar = el("span", "barra vl-barra"); bar.appendChild(el("div"));
+    r.append(mini, testi, badge, bar);
+    r.onclick = () => scegliLink(L.c.id);
+    L.riga = { r, mini, nome, sotto, badge, bar };
+    return r;
+  }
+  function aggiornaRiga(L) {
+    if (!L.riga) return; const R = L.riga, no = chiusa(L.c), n = inAttesa(L), corre = inCorso(L) > 0;
+    R.nome.textContent = nomeLink(L.elenco); R.r.title = L.elenco.map(f => f.nome).join("\n");
+    R.sotto.textContent = no ? PAROLA_CHIUSA[no] : corre ? (inCorso(L) === 1 ? T("1 download in corso", "1 download running") : inCorso(L) + T(" download in corso", " downloads running")) : nFile(L.elenco.length) + " · " + scadeTra(L.c.scade);
+    R.r.classList.toggle("chiusa", !!no); R.r.classList.toggle("scelta", sel === L.c.id); R.r.setAttribute("aria-selected", sel === L.c.id);
+    R.mini.className = "vl-mini " + statoLink(L).classe;
+    if (n > 0 && R.badge.hidden) { R.badge.hidden = false; R.badge.classList.add("salta"); }
+    R.badge.hidden = !n; if (n) numero(R.badge, n);
+    R.bar.classList.toggle("attiva", corre);
+    const prima = R.mini.querySelector(".mini"), voluta = L.elenco[0] && L.elenco[0].anteprima;
+    if (prima && (prima.tagName === "IMG") !== !!voluta) R.mini.replaceChild(miniatura(voluta, L.elenco[0] && L.elenco[0].nome), prima);
+  }
+  function disegnaColonna() {
+    const ci = Links.size > 0;
+    $("colonna").hidden = !ci; document.querySelector("main").classList.toggle("largo", ci); $("gestione").classList.toggle("doppia", ci);
+    numero($("contoLink"), Links.size);
+    for (const L of Links.values()) aggiornaRiga(L);
+    $("nuovo").classList.toggle("acceso-nuovo", sel === null && ci);
+    $("cercaLink").hidden = Links.size < 3; if (Links.size < 3 && $("cercaLink").value) $("cercaLink").value = "";
+    filtraLink();
+  }
+  function filtraLink() {
+    const q = $("cercaLink").value.trim().toLowerCase(); let visti = 0;
+    for (const L of Links.values()) { if (!L.riga) continue; const si = !q || L.elenco.some(f => f.nome.toLowerCase().includes(q)); L.riga.r.hidden = !si; if (si) visti++; }
+    $("cercaVuoto").hidden = !q || visti > 0;
+    requestAnimationFrame(mettiEvidenza);
+  }
+  function mettiEvidenza() {
+    const ev = $("evidenza"), L = sel && Links.get(sel);
+    if (!L || !L.riga || L.riga.r.hidden || !L.riga.r.offsetHeight) { ev.classList.remove("su"); return; }
+    ev.style.transform = "translateY(" + L.riga.r.offsetTop + "px)"; ev.style.height = L.riga.r.offsetHeight + "px";
+    if (!ev.classList.contains("su")) { ev.classList.add("senza-moto"); ev.classList.add("su"); void ev.offsetWidth; ev.classList.remove("senza-moto"); }
+  }
+  const statoLink = L => {
+    const no = chiusa(L.c), si = L.attiva && L.attiva.inLinea();
+    return no ? { classe: "chiuso", testo: PAROLA_CHIUSA[no] } : si ? { classe: "acceso", testo: "Online" } : L.attiva ? { classe: "offline", testo: "Offline" } : L.errore ? { classe: "offline", testo: T("Errore di rete", "Network error") } : { classe: "cerca", testo: T("Connessione", "Connecting") };
+  };
+
+  // ---- il dettaglio a destra
+  function preparaDettaglio(scegliFile) {
+    const schede = $("dtSchede");
+    schede.addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b && sel) scegliScheda(Links.get(sel), b.dataset.v); });
+    schede.addEventListener("keydown", e => {
+      if (!sel || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      const v = ["file", "chi", "impostazioni"], L = Links.get(sel), i = (v.indexOf(L.scheda) + (e.key === "ArrowRight" ? 1 : 2)) % 3;
+      scegliScheda(L, v[i]); schede.querySelector('[data-v="' + v[i] + '"]').focus();
+    });
+    if (window.ResizeObserver) new ResizeObserver(() => mettiPillola()).observe(schede);
+    $("dtCopia").onclick = () => { const L = Links.get(sel); if (L) copia(L.c.link); };
+    $("dtLink").addEventListener("click", () => { const L = Links.get(sel); $("dtLink").select(); if (L && !chiusa(L.c)) copia(L.c.link); });
+    // revoca: conferma col pieno rosso; chi sta scaricando si ferma subito
+    $("dtRevoca").onclick = () => {
+      const L = Links.get(sel); if (!L) return; const d = $("conferma");
+      $("confermaNo").onclick = () => d.close();
+      $("confermaSi").onclick = () => { d.close(); L.revoca(); };
+      if (d.showModal) d.showModal(); else if (confirm(T("Revocare il link?", "Revoke the link?"))) L.revoca();
+    };
+    $("dtTogliElenco").onclick = () => {
+      const L = Links.get(sel); if (!L) return;
+      clearInterval(L.giro); Links.delete(L.c.id); L.riga.r.remove(); avvisaAttive();
+      const altro = Links.keys().next().value; if (altro) scegliLink(altro); else apriPrepara();
+    };
+    // impostazioni del link, cambiate al volo (il link resta lo stesso)
+    const cambiate = (L, cosa) => { L.tolta = false; L.salva(); L.annota(cosa); aggiornaLink(L); };
+    $("dtScade").onchange = () => { const L = Links.get(sel), v = Number($("dtScade").value); L.c.durata = v; L.c.scade = v ? Date.now() + v * 1000 : Infinity; cambiate(L, T("scadenza: ", "expiry: ") + $("dtScade").selectedOptions[0].textContent); };
+    $("dtMax").onchange = () => { const L = Links.get(sel); L.c.max = Number($("dtMax").value); cambiate(L, T("download massimi: ", "max downloads: ") + $("dtMax").selectedOptions[0].textContent); };
+    $("dtChiedi").onchange = () => { const L = Links.get(sel); L.c.chiedere = $("dtChiedi").checked; cambiate(L, L.c.chiedere ? T("ogni download chiede conferma", "every download needs approval") : T("download senza conferma", "downloads without approval")); };
+    // selezione dei file: tutti / nessuno; azioni sui selezionati
+    $("dtTutti").onchange = () => { const L = Links.get(sel); if ($("dtTutti").checked) L.elenco.forEach(f => L.scelti.add(chiave(f))); else L.scelti.clear(); disegnaFile(L); };
+    $("dtTogliScelti").onclick = () => { const L = Links.get(sel); togliFile(L, Array.from(L.scelti)); };
+    $("dtSpostaScelti").onclick = () => { const L = Links.get(sel); spostaFile(L, Array.from(L.scelti)); };
+    $("dtAggiungi").onclick = async () => { const L = Links.get(sel); if (!L) return; aggiungiAlLink(L, await scegliFile()); };
+    $("dtFile").addEventListener("keydown", e => { if (e.key === "Escape" && sel) { Links.get(sel).scelti.clear(); disegnaFile(Links.get(sel)); } });
+  }
+  const chiave = f => f.sha256 + "|" + f.nome;
+  function scegliLink(id) {
+    const L = Links.get(id); if (!L) return;
+    const cambia = sel !== id; sel = id;
+    $("prepara").hidden = true; const d = $("dettaglio");
+    if (cambia || d.hidden) mostra(d);
+    disegnaColonna(); disegnaDettaglio(L);
+    if (cambia && window.matchMedia("(max-width: 699px)").matches) d.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function scegliScheda(L, v) {
+    const prima = L.scheda; L.scheda = v;
+    const ordine = ["file", "chi", "impostazioni"], verso = ordine.indexOf(v) >= ordine.indexOf(prima) ? "da-destra" : "da-sinistra";
+    $("dtSchede").querySelectorAll("button[data-v]").forEach(b => { const si = b.dataset.v === v; b.setAttribute("aria-selected", si); b.tabIndex = si ? 0 : -1; });
+    // la vista nuova scivola dal lato della scheda scelta (stessa ossatura: si puo')
+    document.querySelectorAll("#dettaglio .vista").forEach(x => {
+      const si = x.dataset.vista === v;
+      if (si && (x.hidden || prima !== v)) { x.hidden = false; x.classList.remove("da-destra", "da-sinistra", "entra"); void x.offsetWidth; x.classList.add(prima !== v ? verso : "entra"); }
+      else if (!si) x.hidden = true;
+    });
+    mettiPillola();
+    if (v === "chi") { L.firma = ""; disegnaPersone(L); }
+  }
+  function mettiPillola() {
+    const s = $("dtSchede"), b = s.querySelector('button[aria-selected="true"]'), p = s.querySelector(".pillola");
+    if (!b || !s.offsetWidth) return;
+    p.style.width = b.offsetWidth + "px"; p.style.transform = "translateX(" + (b.offsetLeft - 3) + "px)";
+  }
+  function disegnaDettaglio(L) {
+    const no = chiusa(L.c);
+    $("dtLink").value = L.c.link;
+    $("dtScade").value = String(L.c.durata != null ? L.c.durata : isFinite(L.c.scade) ? 86400 : 0);
+    $("dtMax").value = String(L.c.max); $("dtChiedi").checked = !!L.c.chiedere;
+    $("dettaglio").classList.toggle("chiuso", !!no);
+    $("dtRevoca").hidden = !!no; $("dtTogliElenco").hidden = !no; $("dtCopia").disabled = !!no;
+    ["dtScade", "dtMax", "dtChiedi", "dtAggiungi"].forEach(i => { $(i).disabled = !!no; });
+    const senza = L.elenco.filter(f => !f.maniglia).length, nr = $("dtNonRicorda");
+    nr.hidden = !senza || !!no; nr.lastChild.textContent = senza === L.elenco.length ? T("Questo browser non ritrova i file dopo un riavvio: chiudendo la pagina il link smette di funzionare.", "This browser cannot find the files again after a restart: closing the page stops the link.") : T(senza === 1 ? "1 file non sarà disponibile dopo un riavvio." : senza + " file non saranno disponibili dopo un riavvio.", nFile(senza) + " won't be available after a restart.");
+    const reg = $("dtRegistro"); reg.textContent = ""; L.registro.forEach(x => reg.prepend(rigaRegistro(x)));
+    L.firma = "";
+    scegliScheda(L, L.scheda || "file");
+    disegnaFile(L); disegnaPersone(L); aggiornaTesta(L);
+  }
+  const rigaRegistro = x => { const li = el("li"); li.append(el("span", "num", x.ora), el("span", "", x.testo)); return li; };
+  function aggiornaTesta(L) {
+    const no = chiusa(L.c), s = statoLink(L), tot = L.elenco.reduce((a, f) => a + f.misura, 0);
+    $("dtNome").textContent = nomeLink(L.elenco); $("dtNome").title = L.elenco.map(f => f.nome).join("\n");
+    const mini = $("dtMini"), k = L.elenco[0] ? chiave(L.elenco[0]) + !!L.elenco[0].anteprima : "";
+    if (!mini.firstChild || mini.dataset.k !== k) { mini.textContent = ""; mini.appendChild(miniatura(L.elenco[0] && L.elenco[0].anteprima, L.elenco[0] && L.elenco[0].nome)); mini.dataset.k = k; }
+    const max = L.c.max > 0 ? L.c.max : "∞";
+    $("dtSotto").textContent = misura(tot) + " · " + (no ? PAROLA_CHIUSA[no] : scadeTra(L.c.scade)) + " · " + L.c.scaricati + T(" di ", " of ") + max + " download" + (L.c.chiedere ? T(" · con conferma", " · with approval") : "");
+    const st = $("dtStato"); if (!st.classList.contains(s.classe)) { st.className = "stato-pillola " + s.classe; st.classList.add("cambia"); }
+    $("dtStatoTesto").textContent = s.testo;
+    numero($("dtContoFile"), L.elenco.length); numero($("dtContoChi"), L.persone.size);
+    const n = inAttesa(L), b = $("dtBadge"); if (n && b.hidden) { b.hidden = false; b.classList.add("salta"); } b.hidden = !n; if (n) numero(b, n);
+    $("dtMaxSotto").textContent = T("Numero di destinatari. Usati: ", "Number of recipients. Used: ") + L.c.scaricati + ".";
+    const f = $("dtFlusso"), corre = Array.from(L.persone.values()).filter(p => p.stato === "scarica");
+    if (corre.length) { if (f.hidden) mostra(f); $("dtFlussoChi").textContent = corre.length === 1 ? corre[0].nome : corre.length + T(" persone", " people"); } else f.hidden = true;
+  }
+  function aggiornaLink(L) { aggiornaRiga(L); if (sel === L.c.id) { aggiornaTesta(L); disegnaPersone(L); } avvisaAttive(); }
+
+  // la lista dei file del link: casella, miniatura, nome, misura, Apri, Togli; sopra la fascia con le azioni sui selezionati
+  function disegnaFile(L, nuovi) {
+    const box = $("dtFile"), no = !!chiusa(L.c); box.textContent = "";
+    for (const k of Array.from(L.scelti)) if (!L.elenco.some(f => chiave(f) === k)) L.scelti.delete(k);
+    L.elenco.forEach(f => {
+      const k = chiave(f), r = el("div", "file-riga riga-link" + (L.scelti.has(k) ? " scelta" : ""));
+      const s = el("input", "casella"); s.type = "checkbox"; s.checked = L.scelti.has(k); s.setAttribute("aria-label", T("Seleziona ", "Select ") + f.nome); s.disabled = no;
+      s.onchange = () => { if (s.checked) L.scelti.add(k); else L.scelti.delete(k); disegnaFile(L); };
+      const vedi = tasto("piatto icona", "eye", null, T("Apri ", "Open ") + f.nome);
+      vedi.title = T("Apri in una scheda", "Open in a tab"); vedi.classList.toggle("vuoto-posto", !!thule || !f.file);
+      vedi.onclick = () => { const u = URL.createObjectURL(f.file.type ? f.file : new Blob([f.file], { type: tipoDi(f.nome) })); window.open(u, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+      const x = tasto("piatto icona", "x", null, T("Togli ", "Remove ") + f.nome); x.title = L.elenco.length < 2 ? T("Un link ha almeno un file", "A link needs at least one file") : T("Togli dal link", "Remove from the link"); x.disabled = L.elenco.length < 2 || no; x.onclick = () => togliFile(L, [k]);
+      r.append(s, miniatura(f.anteprima, f.nome), el("span", "nome", f.nome), el("span", "num misura-col", misura(f.misura)), vedi, x); r.title = f.nome + "\nSHA-256 " + f.sha256;
+      r.addEventListener("click", e => { if (e.target.closest("button, input") || no) return; s.checked = !s.checked; s.onchange(); });
+      if (nuovi && nuovi.includes(k)) { r.classList.add("in-cascata"); r.style.setProperty("--i", nuovi.indexOf(k)); }
+      box.appendChild(r);
+    });
+    const n = L.scelti.size, tutti = $("dtTutti");
+    tutti.checked = n > 0 && n === L.elenco.length; tutti.indeterminate = n > 0 && n < L.elenco.length; tutti.disabled = no;
+    $("dtScelti").textContent = n ? (n === 1 ? T("1 selezionato", "1 selected") : n + T(" selezionati", " selected")) : T("Seleziona", "Select");
+    $("dtTogliScelti").hidden = !n; $("dtSpostaScelti").hidden = !n; $("dtAggiungi").hidden = !!n;
+    $("dtTogliScelti").disabled = n >= L.elenco.length || no; $("dtTogliScelti").title = n >= L.elenco.length ? T("Un link ha almeno un file", "A link needs at least one file") : T("Togli dal link i file selezionati", "Remove the selected files from the link");
+    $("dtSpostaScelti").disabled = !n || no;
+  }
+  function togliFile(L, chiavi) {
+    if (chiavi.length >= L.elenco.length) return;
+    const via = L.elenco.filter(f => chiavi.includes(chiave(f))), viaC = L.c.files.filter(g => chiavi.includes(chiave(g)));
+    L.elenco = L.elenco.filter(f => !chiavi.includes(chiave(f))); L.c.files = L.c.files.filter(g => !chiavi.includes(chiave(g)));
+    chiavi.forEach(k => L.scelti.delete(k)); L.salva(); L.annota(T("tolti ", "removed ") + via.map(f => "«" + f.nome + "»").join(", "));
+    if (sel === L.c.id) disegnaFile(L); aggiornaLink(L);
+    notifica(via.length === 1 ? "«" + via[0].nome + T("» tolto dal link", "» removed from the link") : nFile(via.length) + T(" tolti dal link", " removed from the link"), chiusa(L.c) ? null : () => {
+      L.elenco = L.elenco.concat(via); L.c.files = L.c.files.concat(viaC); L.salva(); L.annota(T("rimessi ", "restored ") + via.map(f => "«" + f.nome + "»").join(", "));
+      if (sel === L.c.id) disegnaFile(L, via.map(chiave)); aggiornaLink(L);
+    });
+  }
+  // i selezionati vanno in un link nuovo, con le stesse impostazioni (poi si cambiano dalle sue Impostazioni)
+  async function spostaFile(L, chiavi) {
+    const voci = L.elenco.filter(f => chiavi.includes(chiave(f))); if (!voci.length) return;
+    const id = C.b64(C.casuale(16)), segreto = C.b64(C.casuale(32)), link = C.faiLink(indirizzoPagina(), id, segreto);
+    const c2 = { id, segreto, link, creata: Date.now(), durata: L.c.durata, scade: L.c.scade, max: L.c.max, scaricati: 0, revocata: false, chiedere: L.c.chiedere, sessioni: [],
+      files: voci.map(v => { const g = L.c.files.find(x => chiave(x) === chiave(v)) || {}; return { nome: v.nome, misura: v.misura, sha256: v.sha256, ultima: g.ultima, maniglia: v.maniglia || null, anteprima: v.anteprima || null }; }) };
+    if (chiavi.length < L.elenco.length) {
+      L.elenco = L.elenco.filter(f => !chiavi.includes(chiave(f))); L.c.files = L.c.files.filter(g => !chiavi.includes(chiave(g)));
+      chiavi.forEach(k => L.scelti.delete(k)); L.salva(); L.annota(T("spostati in un nuovo link: ", "moved to a new link: ") + voci.map(f => "«" + f.nome + "»").join(", ")); aggiornaLink(L);
+    } else L.scelti.clear();
+    avviaCondivisione(c2, voci.map(v => Object.assign({}, v)), false);
+    copia(link);
+  }
+  // altri file nello stesso link (stesso indirizzo): impronta, miniatura, poi in elenco
+  async function aggiungiAlLink(L, presi) {
+    if (!L || chiusa(L.c) || !presi || !presi.length) return;
+    const b = $("dtAggiungi"), nuovi = []; b.disabled = true;
+    for (const f of presi) {
+      if (L.elenco.some(g => g.nome === f.name && g.misura === f.size)) continue;
+      let fatto = 0; const sha = await sha256Di(f, n => { fatto += n; if (sel === L.c.id) testoDi(b, T("Preparazione ", "Preparing ") + Math.round(fatto * 100 / Math.max(1, f.size)) + " %"); });
+      const v = { nome: f.name, misura: f.size, sha256: sha, ultima: f.lastModified, maniglia: f._maniglia || null, anteprima: await faiMiniatura(f) };
+      L.c.files.push(Object.assign({}, v));
+      L.elenco = L.elenco.concat([Object.assign({}, v, { file: f, leggi: async (a, z) => new Uint8Array(await f.slice(a, z).arrayBuffer()) })]);
+      nuovi.push(chiave(v)); L.annota(T("aggiunto «", "added «") + f.name + "»");
+    }
+    b.disabled = false; testoDi(b, T("Aggiungi file", "Add files")); L.salva();
+    if (sel === L.c.id) { scegliScheda(L, "file"); disegnaFile(L, nuovi); }
+    aggiornaLink(L);
+    if (nuovi.length) notifica(T(nuovi.length === 1 ? "1 file aggiunto al link" : nuovi.length + " file aggiunti al link", nFile(nuovi.length) + " added to the link"));
+  }
+
+  // chi scarica: una riga per persona (iniziale, nome, browser, IP, file in corso), a destra lo stato e i gesti; barra in fondo
+  function rigaPersona(L, p) {
+    const r = el("div", "persona" + (p.stato === "attesa" ? " in-attesa" : "") + (p.stato === "scarica" ? " corre" : "")), testi = el("div", "pe-testi"), sopra = el("div", "sopra"), sotto = el("div", "sotto"), destra = el("div", "destra");
+    const iniz = el("span", "iniziale", (p.nome || "?").trim().charAt(0).toUpperCase() || "?");
+    const paese = Paesi.trova(ipNudo(p.ip));
+    if (paese) sopra.appendChild(bandiera(paese.codice));
+    sopra.append(el("strong", "", p.nome), el("span", "tenue", p.browser));
+    const ip = ipNudo(p.ip) ? el("button", "ip", ipCorto(p.ip)) : el("span", "", p.ip || T("IP sconosciuto", "Unknown IP"));
+    if (ipNudo(p.ip)) { ip.type = "button"; ip.title = T("Mostra tutto l'indirizzo", "Show the full address"); ip.onclick = () => { ip.textContent = ip.textContent === ipCorto(p.ip) ? ipNudo(p.ip) : ipCorto(p.ip); }; }
+    sotto.appendChild(ip); if (paese) sotto.appendChild(document.createTextNode(" · " + paese.nome));
+    if (p.fileOra && (p.stato === "scarica" || p.stato === "accettato")) { const fo = el("span", "file-ora", (L.elenco.length > 1 ? Math.min(L.elenco.length, (p.fileFatti || 0) + 1) + T(" di ", " of ") + L.elenco.length + " · " : "") + p.fileOra.split("/").pop()); sotto.append(document.createTextNode(" · "), fo); }
+    testi.append(sopra, sotto);
+    if (p.stato === "scarica" || p.stato === "accettato") {
+      const pc = p.misura ? Math.min(100, p.byte * 100 / p.misura) : 0;
+      const val = el("span", "valori"); p.elPc = el("span", "num", Math.floor(pc) + " %"); p.elVel = el("span", "tenue", velocita(p.velocita)); val.append(p.elPc, p.elVel); destra.appendChild(val);
+      const x = tasto("piccolo", null, T("Interrompi", "Stop"), T("Ferma il download di questa persona", "Stop this person's download")); x.onclick = () => { p.interrotto = true; if (L.attiva) L.attiva.interrompi(p.req); x.disabled = true; };
+      destra.appendChild(x);
+      const b = el("div", "barra attiva"), f = el("div"); f.style.width = pc.toFixed(1) + "%"; b.appendChild(f); r.appendChild(b); p.elBarra = f;
+    } else if (p.stato === "attesa") {
+      const no = tasto("piccolo", "x", T("Rifiuta", "Decline")), si = tasto("principale piccolo", "check", T("Accetta", "Accept"));
+      no.onclick = () => p.decidi && p.decidi(false); si.onclick = () => p.decidi && p.decidi(true); destra.append(no, si);
+    } else if (p.stato === "scaricato") { const ok = el("span", "esito ok pop"); ok.append(ico("check", 16), el("span", "", L.elenco.length > 1 ? nFile(p.fileFatti || 0) + T(" scaricati", " downloaded") : T("Scaricato", "Downloaded"))); destra.appendChild(ok); }
+    else if (p.stato === "caduto") destra.appendChild(el("span", "esito attenzione", T("Connessione persa", "Connection lost")));
+    else destra.appendChild(el("span", "esito tenue", { rifiutato: T("Rifiutato", "Declined"), interrotto: T("Interrotto", "Stopped"), errore: T("Errore", "Error") }[p.stato] || ""));
+    r.append(iniz, testi, destra);
+    return r;
+  }
+  // si ricostruisce solo quando cambia chi c'e' o il suo stato (un clic su un tasto non va mai perso); il resto si aggiorna sul posto
+  function disegnaPersone(L) {
+    if (sel !== L.c.id) return;
+    const f = Array.from(L.persone.values()).map(p => p.req + ":" + p.stato + ":" + (p.fileFatti || 0) + ":" + (p.fileOra || "")).join("|");
+    if (f === L.firma) { aggiornaPersone(L); return; } L.firma = f;
+    $("dtVuoto").hidden = L.persone.size > 0;
+    const box = $("dtPersone"), prima = new Set(Array.from(box.querySelectorAll(".persona")).map(r => r.dataset.req)); box.textContent = "";
+    const tutti = Array.from(L.persone.values());
+    for (const [titolo, stati] of [[T("Da confermare", "To approve"), ["attesa"]], [T("In corso", "Running"), ["scarica", "accettato", "caduto"]], [T("Completati", "Done"), ["scaricato"]], [T("Chiusi", "Closed"), ["rifiutato", "interrotto", "errore"]]]) {
+      const qui = tutti.filter(p => stati.includes(p.stato)); if (!qui.length) continue;
+      const s = el("div", "sezione"), t = el("div", "titolo-col", titolo + " "); t.appendChild(el("span", "num conto", String(qui.length)));
+      s.appendChild(t); qui.forEach(p => { const r = rigaPersona(L, p); r.dataset.req = p.req; if (!prima.has(p.req)) r.classList.add("nuova"); s.appendChild(r); }); box.appendChild(s);
+    }
+  }
+  function aggiornaPersone(L) {
+    for (const p of L.persone.values()) if (p.elPc && p.stato === "scarica" && p.elPc.isConnected) { const pc = p.misura ? Math.min(100, p.byte * 100 / p.misura) : 0; p.elPc.textContent = Math.floor(pc) + " %"; p.elVel.textContent = velocita(p.velocita); p.elBarra.style.width = pc.toFixed(1) + "%"; }
   }
 
   // ---- riprendere dopo un riavvio: le condivisioni ancora valide ripartono; i file si rileggono dal disco (cambiati: impronta di nuovo)
   async function riprendiSalvate() {
     const tutte = await Archivio.tutte();
     const valide = [];
-    for (const c of tutte) { if (chiusa(c) || !c.files.some(f => f.maniglia)) await Archivio.togli(c.id); else if (!tutteLeCondivisioni.has(c.id)) valide.push(c); }
+    for (const c of tutte) { if (chiusa(c) || !c.files.some(f => f.maniglia)) await Archivio.togli(c.id); else if (!Links.has(c.id)) valide.push(c); }
     if (!valide.length) return;
+    valide.sort((a, b) => a.creata - b.creata);
     const permesso = async (c, chiedi) => {
       for (const f of c.files) {
         if (!f.maniglia) continue;
@@ -441,7 +801,9 @@
     for (const c of valide) { if (await permesso(c, false)) await riapri(c); else aspettano.push(c); }
     if (!aspettano.length) return;
     const nf = aspettano.reduce((s, c) => s + c.files.filter(f => f.maniglia).length, 0);
-    $("riprendiTesto").textContent = (aspettano.length === 1 ? "1 link fermo" : aspettano.length + " link fermi") + " dal riavvio (" + nf + " file). Serve il permesso di rileggere i file.";
+    $("riprendiTesto").textContent = (aspettano.length === 1 ? T("1 link fermo", "1 link paused") : aspettano.length + T(" link fermi", " links paused")) + " · " + nFile(nf);
+    $("riprendi").title = T("Il browser chiede il permesso di rileggere i file", "The browser asks for permission to read the files again");
+    $("colonna").hidden = false; document.querySelector("main").classList.add("largo"); $("gestione").classList.add("doppia");
     mostra($("riprendi"));
     avvisaThule("riprendere", { n: aspettano.length });
     $("riprendiTasto").onclick = async () => {
@@ -449,9 +811,9 @@
       const restano = [];
       for (const c of aspettano) { if (await permesso(c, true)) await riapri(c); else restano.push(c); }
       $("riprendiTasto").disabled = false;
-      if (!restano.length) { $("riprendi").hidden = true; return; }
+      if (!restano.length) { $("riprendi").hidden = true; disegnaColonna(); return; }
       aspettano.splice(0, aspettano.length, ...restano);
-      $("riprendiTesto").textContent = "Permesso negato per " + (restano.length === 1 ? "1 link" : restano.length + " link") + ". Riprova e scegli «Consenti».";
+      $("riprendiTesto").textContent = T("Permesso negato · ", "Permission denied · ") + restano.length + " link" + (EN && restano.length > 1 ? "s" : "");
     };
   }
   async function riapri(c) {
@@ -459,11 +821,7 @@
     for (const f of c.files) {
       if (!f.maniglia) continue;
       let file; try { file = await f.maniglia.getFile(); } catch (e) { continue; }     // spostato o cancellato: quel file non c'e' piu'
-      if (file.size !== f.misura || file.lastModified !== f.ultima) {
-        const sha = new C.Sha256(), P = 8 * 1048576;
-        for (let a = 0; a < file.size; a += P) sha.aggiungi(new Uint8Array(await file.slice(a, a + P).arrayBuffer()));
-        f.misura = file.size; f.ultima = file.lastModified; f.sha256 = sha.fine(); cambiate = true;
-      }
+      if (file.size !== f.misura || file.lastModified !== f.ultima) { f.misura = file.size; f.ultima = file.lastModified; f.sha256 = await sha256Di(file); cambiate = true; }
       voci.push({ nome: f.nome, misura: f.misura, sha256: f.sha256, maniglia: f.maniglia, anteprima: f.anteprima || null, file, leggi: async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer()) });
     }
     if (!voci.length) { await Archivio.togli(c.id); return; }
@@ -471,226 +829,82 @@
     avviaCondivisione(c, voci, true);
   }
 
-  // ---- una condivisione: la sua scheda (link + pannello), il Mittente, il salvataggio
+  // ---- una condivisione: la sua riga a sinistra, il Mittente, il salvataggio. Il dettaglio a destra la mostra quando e' scelta
   function avviaCondivisione(c, elenco, ripresa) {
-    const carta = $("modelloCondivisione").content.firstElementChild.cloneNode(true);
-    carta.querySelectorAll("[data-ico]").forEach(e => { e.innerHTML = svg(e.dataset.ico); });
-    const q = n => carta.querySelector('[data-r="' + n + '"]');
-    $("condivisioni").prepend(carta); mostra(carta);
-    let attiva = null;
-    const aperti = new Set(), inCorso = () => aperti.size;      // scaricamenti partiti e non finiti: chiudere la pagina li interromperebbe
-    tutteLeCondivisioni.set(c.id, { c, inCorso });
-    const salva = () => { if (!chiusa(c)) Archivio.metti(c); else Archivio.togli(c.id); };
-    salva();
-    let totale = elenco.reduce((s, f) => s + f.misura, 0);
-    q("link").value = c.link;
-    if (ripresa) q("titolo").textContent = "Ripreso dopo il riavvio · stesso link";
-    const base = () => (elenco.length === 1 ? elenco[0].nome : elenco.length + " file") + " · " + misura(totale) + (c.chiedere ? " · con conferma" : "");
-    q("riassunto").title = elenco.map(f => f.nome + "  SHA-256 " + f.sha256).join("\n");
-    const senza = elenco.filter(f => !f.maniglia).length;
-    if (senza) { q("nonRicorda").hidden = false; q("nonRicorda").textContent = senza === elenco.length ? "Questo browser non ritrova i file dopo un riavvio: chiudendo la pagina il link smette di funzionare." : senza + " file incollati non saranno disponibili dopo un riavvio."; }
-    const registro = t => { q("registro").prepend(el("li", "", ora() + "  " + t)); };
-    // la lista dei file del link. In «Modifica file»: una casella per file e le azioni sui selezionati (togliere, spostare in un link nuovo)
-    const scelti = new Set();
-    const disegnaFile = () => {
-      const box = q("file"); box.textContent = "";
-      for (const k of Array.from(scelti)) if (!elenco.some(f => f.sha256 + f.nome === k)) scelti.delete(k);
-      elenco.forEach((f, i) => {
-        const k = f.sha256 + f.nome, r = el("div", "file-riga" + (scelti.has(k) ? " scelta" : ""));
-        const s = el("input", "casella"); s.type = "checkbox"; s.checked = scelti.has(k); s.title = "Seleziona"; s.setAttribute("aria-label", "Seleziona " + f.nome);
-        s.onchange = () => { if (s.checked) scelti.add(k); else scelti.delete(k); disegnaFile(); };
-        const x = el("button", "tasto piatto icona", null); x.type = "button"; x.title = "Togli dal link"; x.setAttribute("aria-label", "Togli " + f.nome); x.innerHTML = svg("x");
-        x.disabled = elenco.length < 2 || !!chiusa(c);
-        x.onclick = () => togli([k]);
-        const vedi = el("button", "tasto piatto icona", null); vedi.type = "button"; vedi.title = "Apri il file in una scheda per vederlo"; vedi.setAttribute("aria-label", "Apri " + f.nome); vedi.innerHTML = svg("eye");
-        vedi.hidden = !!thule || !f.file; vedi.onclick = () => { const u = URL.createObjectURL(f.file.type ? f.file : new Blob([f.file], { type: tipoDi(f.nome) })); window.open(u, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(u), 60000); };
-        r.append(s, miniatura(f.anteprima, f.nome), el("span", "nome", f.nome), el("span", "num tenue", misura(f.misura)), vedi, x); r.title = f.nome; box.appendChild(r);
-      });
-      const n = scelti.size, barra = q("azioniGruppo");
-      barra.hidden = !carta.classList.contains("modifica") || !n;
-      q("contoScelti").textContent = n === 1 ? "1 file selezionato" : n + " file selezionati";
-      q("togliScelti").disabled = n >= elenco.length || !!chiusa(c);
-      q("spostaScelti").disabled = !n || !!chiusa(c);
-    };
-    const togli = chiavi => {
-      if (chiavi.length >= elenco.length) return;
-      const via = elenco.filter(f => chiavi.includes(f.sha256 + f.nome));
-      elenco = elenco.filter(f => !chiavi.includes(f.sha256 + f.nome)); c.files = c.files.filter(g => !chiavi.includes(g.sha256 + g.nome));
-      chiavi.forEach(k => scelti.delete(k)); salva(); registro("tolti " + via.map(f => "«" + f.nome + "»").join(", ")); aggiorna();
-    };
-    q("togliScelti").onclick = () => togli(Array.from(scelti));
-    // i selezionati vanno in un link nuovo, con le stesse impostazioni (poi si cambiano dalle sue Impostazioni)
-    q("spostaScelti").onclick = async () => {
-      const chiavi = Array.from(scelti), voci = elenco.filter(f => chiavi.includes(f.sha256 + f.nome)); if (!voci.length) return;
-      const id = C.b64(C.casuale(16)), segreto = C.b64(C.casuale(32));
-      const link = C.faiLink(location.origin === "https://thule.condividi" ? "https://dakrigh.github.io/thulefiles/" : location.origin + location.pathname, id, segreto);
-      const c2 = { id, segreto, link, creata: Date.now(), durata: c.durata, scade: c.scade, max: c.max, scaricati: 0, revocata: false, chiedere: c.chiedere, sessioni: [],
-        files: voci.map(v => { const g = c.files.find(x => x.sha256 === v.sha256 && x.nome === v.nome) || {}; return { nome: v.nome, misura: v.misura, sha256: v.sha256, ultima: g.ultima, maniglia: v.maniglia || null, anteprima: v.anteprima || null }; }) };
-      if (chiavi.length < elenco.length) togli(chiavi);
-      try { await navigator.clipboard.writeText(link); } catch (e) {}
-      avvisaThule("link", { link });
-      avviaCondivisione(c2, voci.map(v => Object.assign({}, v)), false);
-    };
-    const aggiorna = () => { totale = elenco.reduce((s, f) => s + f.misura, 0); disegnaFile(); aggiornaStato(); };
-    q("aggiungi").onclick = async () => {
-      let presi = [];
-      try {
-        if (window.showOpenFilePicker) { for (const h of await window.showOpenFilePicker({ multiple: true })) { const f = await h.getFile(); f._maniglia = h; presi.push(f); } }
-        else presi = await new Promise(ok => { const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.onchange = () => ok(Array.from(i.files)); i.click(); });
-      } catch (e) { return; }
-      const b = q("aggiungi"); b.disabled = true;
-      for (const f of presi) {
-        if (elenco.some(g => g.nome === f.name && g.misura === f.size)) continue;
-        b.textContent = "Preparazione di «" + f.name + "»…";
-        const sha = new C.Sha256(), P = 8 * 1048576; for (let a = 0; a < f.size; a += P) sha.aggiungi(new Uint8Array(await f.slice(a, a + P).arrayBuffer()));
-        const v = { nome: f.name, misura: f.size, sha256: sha.fine(), ultima: f.lastModified, maniglia: f._maniglia || null, anteprima: await faiMiniatura(f) };
-        c.files.push(Object.assign({}, v));
-        elenco = elenco.concat([Object.assign({}, v, { file: f, leggi: async (a, z) => new Uint8Array(await f.slice(a, z).arrayBuffer()) })]);
-        registro("aggiunto «" + f.name + "»");
-      }
-      b.disabled = false; b.textContent = "+ Aggiungi file a questo link"; salva(); aggiorna();
-    };
-    registro((ripresa ? "ripresi " : "condivisi ") + elenco.map(f => f.nome).join(", ") + " (" + misura(totale) + ")");
-    const lampo = () => { q("copiaTesto").textContent = "✓ Copiato"; setTimeout(() => { q("copiaTesto").textContent = "Copia link"; }, 900); };
-    q("copia").onclick = async () => { try { await navigator.clipboard.writeText(c.link); } catch (e) {} avvisaThule("link", { link: c.link }); lampo(); };
-
+    const L = { c, elenco, attiva: null, aperti: new Set(), persone: new Map(), perReq: new Map(), registro: [], scelti: new Set(), scheda: "file", firma: "" };
+    Links.set(c.id, L);
+    L.salva = () => { if (!chiusa(c)) Archivio.metti(c); else Archivio.togli(c.id); };
+    L.annota = testo => { const x = { ora: ora(), testo }; L.registro.push(x); if (sel === c.id) $("dtRegistro").prepend(rigaRegistro(x)); };
+    L.salva();
+    const r = rigaLink(L); $("listaLink").insertBefore(r, $("evidenza").nextSibling); r.classList.add("nuova");
+    L.annota((ripresa ? T("ripresi dopo il riavvio: ", "resumed after restart: ") : T("condivisi ", "shared ")) + elenco.map(f => f.nome).join(", ") + " (" + misura(elenco.reduce((s, f) => s + f.misura, 0)) + ")");
+    // un link ripreso dopo il riavvio non ruba la vista a quello che si sta guardando
+    if (!ripresa || sel === null && Links.size === 1) scegliLink(c.id); else disegnaColonna();
     const valida = () => chiusa(c);
-    setTimeout(disegnaFile, 0);
-    q("modifica").onclick = () => { const su = !carta.classList.contains("modifica"); carta.classList.toggle("modifica", su); q("modifica").setAttribute("aria-pressed", su); q("aggiungi").hidden = !su; disegnaFile(); };
-    q("impostazioni").onclick = () => { const p = q("pannello"), su = p.hidden; p.hidden = !su; if (su) mostra(p); q("impostazioni").setAttribute("aria-expanded", su); };
-    q("selScade").value = String(c.durata != null ? c.durata : isFinite(c.scade) ? 86400 : 0);
-    q("selMax").value = String(c.max); q("selChiedi").checked = !!c.chiedere;
-    const cambiate = cosa => { aggiornaStato.tolta = false; salva(); registro(cosa); aggiornaStato(); disegnaFile(); };
-    q("selScade").onchange = () => { const v = Number(q("selScade").value); c.durata = v; c.scade = v ? Date.now() + v * 1000 : Infinity; if (!v) { c.chiedere = true; q("selChiedi").checked = true; } cambiate("scadenza: " + q("selScade").selectedOptions[0].textContent); };
-    q("selMax").onchange = () => { c.max = Number(q("selMax").value); cambiate("download massimi: " + q("selMax").selectedOptions[0].textContent); };
-    q("selChiedi").onchange = () => { c.chiedere = q("selChiedi").checked; cambiate(c.chiedere ? "ogni richiesta chiede conferma" : "si scarica senza conferma"); };
-    const persone = new Map(), perReq = new Map();
     const persona = d => {
-      const chiave = d.sessione ? "s:" + d.sessione : d.req;
-      let p = persone.get(chiave);
+      const k = d.sessione ? "s:" + d.sessione : d.req;
+      let p = L.persone.get(k);
       if (!p) {
-        p = { req: d.req, nome: d.nome, browser: browser(d.browser), ip: d.ip, stato: "attesa", byte: 0, velocita: 0, misura: totale };
+        p = { req: d.req, nome: d.nome, browser: browser(d.browser), ip: d.ip, stato: "attesa", byte: 0, velocita: 0, misura: 0 };
         // chi si era gia' preso un posto prima del riavvio non conta due volte e non deve chiedere di nuovo
         if (d.sessione && c.sessioni.includes(d.sessione)) { p.contato = true; p.giaAccettato = true; }
-        persone.set(chiave, p);
+        L.persone.set(k, p);
       }
-      p.req = d.req; p.ip = d.ip || p.ip; perReq.set(d.req, p); return p;
+      p.req = d.req; p.ip = d.ip || p.ip; L.perReq.set(d.req, p); return p;
     };
-    const conta = (p, d) => { if (!p.contato) { c.scaricati++; p.contato = true; if (d && d.sessione && !c.sessioni.includes(d.sessione)) c.sessioni.push(d.sessione); salva(); } };
-    const scala = p => { if (p.contato) { c.scaricati = Math.max(0, c.scaricati - 1); p.contato = false; salva(); } };
-    const aggiornaStato = () => {
-      avvisaAttive();
-      const no = valida();
-      q("riassunto").textContent = base() + " · " + (no ? ({ revocato: "revocato", scaduto: "scaduto", esaurito: "download massimi raggiunti" }[no]) : scadeTra(c.scade)) + " · " + c.scaricati + "/" + (c.max > 0 ? c.max : "∞") + " download";
-      if (no && !aggiornaStato.tolta) { aggiornaStato.tolta = true; Archivio.togli(c.id); }
-    };
-    // una persona: due linee da 56 px; sopra bandiera, nome e browser; sotto IP accorciato e paese; a destra lo stato e i gesti
-    function riga(p) {
-      const r = el("div", "persona" + (p.stato === "attesa" ? " in-attesa" : "")), sopra = el("div", "sopra"), sotto = el("div", "sotto"), destra = el("div", "destra");
-      const paese = Paesi.trova(ipNudo(p.ip));
-      if (paese) sopra.appendChild(bandiera(paese.codice));
-      sopra.append(el("strong", "", p.nome), el("span", "tenue", p.browser));
-      const ip = ipNudo(p.ip) ? el("button", "", ipCorto(p.ip)) : el("span", "", p.ip || "IP sconosciuto"); ip.type = "button"; ip.title = ipNudo(p.ip) ? "clic: mostra tutto" : "";
-      if (ipNudo(p.ip)) ip.onclick = () => { ip.textContent = ip.textContent === ipCorto(p.ip) ? ipNudo(p.ip) : ipCorto(p.ip); };
-      sotto.appendChild(ip); if (paese) sotto.appendChild(document.createTextNode(" · " + paese.nome));
-      if (p.stato === "scarica" || p.stato === "accettato") {
-        const pc = p.misura ? Math.min(100, p.byte * 100 / p.misura) : 0;
-        p.elPc = el("span", "num", Math.floor(pc) + " %"); p.elVel = el("span", "tenue piccolo", velocita(p.velocita)); destra.append(p.elPc, p.elVel);
-        const x = el("button", "tasto piccolo", "Interrompi"); x.type = "button"; x.onclick = () => { p.interrotto = true; if (attiva) attiva.interrompi(p.req); x.disabled = true; };
-        destra.appendChild(x);
-        const b = el("div", "barra attiva"), f = el("div"); f.style.width = pc.toFixed(1) + "%"; b.appendChild(f); r.appendChild(b); p.elBarra = f;
-      } else if (p.stato === "attesa") {
-        const no = el("button", "tasto piccolo", "Rifiuta"), si = el("button", "tasto principale piccolo", "Accetta"); no.type = si.type = "button";
-        no.onclick = () => p.decidi && p.decidi(false); si.onclick = () => p.decidi && p.decidi(true); destra.append(no, si);
-      } else if (p.stato === "scaricato") { destra.appendChild(el("span", "ok piccolo pop", "✓ " + (elenco.length > 1 ? (p.fileFatti || 0) + " file" : "scaricato"))); }
-      else if (p.stato === "caduto") destra.appendChild(el("span", "attenzione piccolo", "connessione persa · in attesa"));
-      else destra.appendChild(el("span", "tenue piccolo", { rifiutato: "rifiutato", interrotto: "interrotto", errore: "errore" }[p.stato] || ""));
-      if (p.fileOra && (p.stato === "scarica" || p.stato === "accettato")) r.appendChild(el("div", "file-ora", (elenco.length > 1 ? "file " + Math.min(elenco.length, (p.fileFatti || 0) + 1) + " di " + elenco.length + " · " : "") + p.fileOra));
-      r.append(sopra, destra, sotto);
-      return r;
-    }
-    let firma = "";
-    function disegna() {
-      // si ricostruisce solo quando cambia chi c'e' o il suo stato (un clic su un tasto non va mai perso); il resto si aggiorna sul posto
-      const f = Array.from(persone.values()).map(p => p.req + ":" + p.stato + ":" + (p.fileFatti || 0)).join("|");
-      if (f === firma) { aggiornaRighe(); return; } firma = f;
-      q("vuoto").hidden = persone.size > 0;
-      const box = q("sezioni"); box.textContent = "";
-      const tutti = Array.from(persone.values());
-      for (const [titolo, stati] of [["Da confermare", ["attesa"]], ["In corso", ["scarica", "accettato", "caduto"]], ["Completati", ["scaricato"]], ["Chiusi", ["rifiutato", "interrotto", "errore"]]]) {
-        const qui = tutti.filter(p => stati.includes(p.stato)); if (!qui.length) continue;
-        const s = el("div", "sezione"), t = el("div", "titolo-sezione", titolo); t.appendChild(el("span", "num", String(qui.length)));
-        s.appendChild(t); qui.forEach(p => s.appendChild(riga(p))); box.appendChild(s);
-      }
-    }
-    function aggiornaRighe() {
-      for (const p of persone.values()) if (p.elPc && p.stato === "scarica") { const pc = p.misura ? Math.min(100, p.byte * 100 / p.misura) : 0; p.elPc.textContent = Math.floor(pc) + " %"; p.elVel.textContent = velocita(p.velocita); p.elBarra.style.width = pc.toFixed(1) + "%"; }
-    }
-    const inLinea = () => {
-      const no = valida(), si = attiva && attiva.inLinea();
-      q("inLinea").className = "presenza breve " + (no ? "chiuso" : si ? "acceso" : attiva ? "offline" : "cerca");
-      q("inLineaTesto").textContent = no ? "Chiuso" : si ? "Online" : attiva ? "Offline · nuovo tentativo" : "Connessione…";
-    };
-    const giro = setInterval(() => {
-      aggiornaStato(); aggiornaRighe(); inLinea();
-      const f = q("flusso"); if (inCorso() > 0) { if (f.hidden) mostra(f); } else f.hidden = true;
-    }, 1000);
-    aggiornaStato(); inLinea();
+    const conta = (p, d) => { if (!p.contato) { c.scaricati++; p.contato = true; if (d && d.sessione && !c.sessioni.includes(d.sessione)) c.sessioni.push(d.sessione); L.salva(); } };
+    const scala = p => { if (p.contato) { c.scaricati = Math.max(0, c.scaricati - 1); p.contato = false; L.salva(); } };
+    const controllaChiusa = () => { if (chiusa(c) && !L.tolta) { L.tolta = true; Archivio.togli(c.id); if (sel === c.id) disegnaDettaglio(L); } };
+    // un battito al secondo: scadenza, presenza, velocita'
+    L.giro = setInterval(() => { controllaChiusa(); aggiornaRiga(L); if (sel === c.id) { aggiornaTesta(L); aggiornaPersone(L); } }, 1000);
     (async () => {
       try {
-        const accetta = d => { const p = persona(d); conta(p, d); p.stato = "accettato"; registro("scarica «" + d.nome + "» (" + ipCorto(d.ip) + ")"); aggiornaStato(); disegna(); return Promise.resolve(true); };
-        attiva = await C.Mittente({
-          id: c.id, segreto: c.segreto, get files() { return elenco; }, valida,
+        const accetta = d => { const p = persona(d); conta(p, d); p.stato = "accettato"; L.annota(T("scarica «", "downloading: «") + d.nome + "» (" + ipCorto(d.ip) + ")"); aggiornaLink(L); return Promise.resolve(true); };
+        L.attiva = await C.Mittente({
+          id: c.id, segreto: c.segreto, get files() { return L.elenco; }, valida,
           // «Chiedi prima di mandare»: acceso, ogni richiesta aspetta Accetta/Rifiuta; spento, chi ha il link scarica subito (dentro scadenza e massimo)
           chiedi: d => !c.chiedere ? accetta(d) : new Promise(ok => {
             Paesi.carica();
             const p = persona(d);
-            if (p.giaAccettato) { conta(p, d); p.stato = "accettato"; registro("«" + d.nome + "» si è ricollegato"); aggiornaStato(); disegna(); return ok(true); }   // gia' accettato: riprende senza richiedere
+            if (p.giaAccettato) { conta(p, d); p.stato = "accettato"; L.annota("«" + d.nome + T("» si è ricollegato", "» reconnected")); aggiornaLink(L); return ok(true); }   // gia' accettato: riprende senza richiedere
             p.stato = "attesa";
             p.decidi = v => { if (p.stato !== "attesa") return; clearTimeout(p.timer); p.decidi = null;
               if (v) { conta(p, d); p.giaAccettato = true; p.stato = "accettato"; } else p.stato = "rifiutato";
-              registro((v ? "accettata" : "rifiutata") + " la richiesta di «" + d.nome + "» (" + ipCorto(d.ip) + ")"); aggiornaStato(); disegna(); ok(v); };
+              L.annota((v ? T("accettata", "accepted") : T("rifiutata", "declined")) + T(" la richiesta di «", " the request from «") + d.nome + "» (" + ipCorto(d.ip) + ")"); aggiornaLink(L); ok(v); };
             p.timer = setTimeout(() => p.decidi && p.decidi(false), 5 * 60 * 1000);
-            disegna();
-            avvisaThule("richiesta", { nome: d.nome, ip: ipCorto(d.ip), file: elenco.length === 1 ? elenco[0].nome : elenco.length + " file" });
+            aggiornaLink(L);
+            avvisaThule("richiesta", { nome: d.nome, ip: ipCorto(d.ip), file: L.elenco.length === 1 ? L.elenco[0].nome : nFile(L.elenco.length) });
           }),
           accetta,
           evento: (tipo, d) => {
-            const p0 = d.req ? perReq.get(d.req) : null, p = p0 && p0.req === d.req ? p0 : null;
-            if (tipo === "inizio") { aperti.add(d.req); if (p) { p.stato = "scarica"; p.byte = 0; p.misura = d.misura; p.fileOra = d.file; p.tInizio = 0; } }
+            const p0 = d.req ? L.perReq.get(d.req) : null, p = p0 && p0.req === d.req ? p0 : null;
+            if (tipo === "inizio") { L.aperti.add(d.req); if (p) { p.stato = "scarica"; p.byte = 0; p.misura = d.misura; p.fileOra = d.file; p.tInizio = 0; } }
             else if (tipo === "avanzamento" && p) { const t = Date.now(); if (!p.tInizio) p.tInizio = t; else p.velocita = d.byte * 1000 / Math.max(1, t - p.tInizio); p.byte = d.byte; }   // media dall'inizio: all'avvio si riempie solo il buffer
-            else if (tipo === "finito") { aperti.delete(d.req); if (p) { const ok = p.okF || (p.okF = new Set()), ko = p.koF || (p.koF = new Set()); if (d.ok) { ok.add(d.indice); ko.delete(d.indice); } else ko.add(d.indice); p.fileFatti = ok.size; p.fileKo = ko.size; p.stato = "accettato"; } registro((d.ok ? "«" + d.file + "» scaricato e verificato da «" : "«" + d.file + "» NON verificato da «") + d.nome + "»"); }
+            else if (tipo === "finito") { L.aperti.delete(d.req); if (p) { const ok = p.okF || (p.okF = new Set()), ko = p.koF || (p.koF = new Set()); if (d.ok) { ok.add(d.indice); ko.delete(d.indice); } else ko.add(d.indice); p.fileFatti = ok.size; p.fileKo = ko.size; p.stato = "accettato"; } L.annota("«" + d.file + (d.ok ? T("» scaricato e verificato da «", "» downloaded and verified by «") : T("» NON verificato da «", "» NOT verified by «")) + d.nome + "»"); }
             else if (tipo === "chiuso" && p) {
               const ok = (p.fileFatti || 0) > 0 && !p.fileKo; p.stato = ok ? "scaricato" : "errore";
               if (!ok) scala(p);
-              avvisaThule(ok ? "finito" : "errore", { nome: d.nome, ok, file: (p.fileFatti || 0) + " file" });
+              avvisaThule(ok ? "finito" : "errore", { nome: d.nome, ok, file: nFile(p.fileFatti || 0) });
             }
-            // collegamento caduto a meta': la riga resta in «Adesso» (chi riceve si ricollega da solo e riprende); il posto torna libero finche' non torna
+            // collegamento caduto a meta': la riga resta in «In corso» (chi riceve si ricollega da solo e riprende); il posto torna libero finche' non torna
             else if (tipo === "errore") {
-              aperti.delete(d.req); if (p0 && !p) { disegna(); return; }   // il collegamento vecchio di chi si e' gia' ricollegato
+              L.aperti.delete(d.req); if (p0 && !p) { aggiornaLink(L); return; }   // il collegamento vecchio di chi si e' gia' ricollegato
               if (p && (p.stato === "scarica" || p.stato === "accettato")) { scala(p); p.stato = p.interrotto ? "interrotto" : "caduto"; }
-              registro(p && p.interrotto ? "hai fermato lo scaricamento di «" + p.nome + "»" : p ? "collegamento con «" + p.nome + "» perso" : "errore: " + d.testo);
+              L.annota(p && p.interrotto ? T("hai fermato il download di «", "you stopped the download of «") + p.nome + "»" : p ? T("collegamento con «", "connection with «") + p.nome + T("» perso", "» lost") : T("errore: ", "error: ") + d.testo);
             }
-            else if (tipo === "negata") { if (p && p.stato === "attesa") p.stato = "rifiutato"; registro("negata a «" + d.nome + "»: " + d.perche); }
-            if (tipo !== "avanzamento") aggiornaStato();
-            disegna();
+            else if (tipo === "negata") { if (p && p.stato === "attesa") p.stato = "rifiutato"; L.annota(T("negata a «", "denied to «") + d.nome + "»: " + d.perche); }
+            if (tipo === "avanzamento") { if (sel === c.id) aggiornaPersone(L); return; }
+            aggiornaLink(L);
           }
         });
-        tutteLeCondivisioni.get(c.id).attiva = attiva;
-        inLinea();
-      } catch (e) { q("titolo").textContent = "Errore di rete: " + e.message + ". Ricarica la pagina."; }
+        aggiornaLink(L);
+      } catch (e) { L.errore = e.message; L.annota(T("errore di rete: ", "network error: ") + e.message); aggiornaLink(L); }
     })();
-    // revoca: conferma col pieno rosso; chi sta scaricando si ferma subito
-    const revoca = () => { c.revocata = true; if (attiva) attiva.chiudi(); registro("revocato"); Archivio.togli(c.id); aggiornaStato(); carta.classList.add("revocata"); carta.querySelectorAll(".comandi .tasto:not([data-r=copia]), .pannello-link select, .pannello-link input").forEach(e => { e.disabled = true; }); };
-    q("revoca").onclick = () => {
-      const d = $("conferma");
-      $("confermaNo").onclick = () => d.close();
-      $("confermaSi").onclick = () => { d.close(); revoca(); };
-      if (d.showModal) d.showModal(); else if (confirm("Revocare il link?")) revoca();
-    };
+    L.revoca = () => { c.revocata = true; if (L.attiva) L.attiva.chiudi(); L.annota(T("revocato", "revoked")); Archivio.togli(c.id); L.tolta = true; L.scelti.clear(); aggiornaLink(L); if (sel === c.id) disegnaDettaglio(L); };
+    return L;
   }
   // chiudere la pagina: si avvisa solo se qualcuno sta scaricando ADESSO (le condivisioni si ricordano e ripartono)
-  window.addEventListener("beforeunload", e => { for (const x of tutteLeCondivisioni.values()) if (x.inCorso() > 0) { e.preventDefault(); e.returnValue = ""; return; } });
+  window.addEventListener("beforeunload", e => { for (const L of Links.values()) if (inCorso(L) > 0) { e.preventDefault(); e.returnValue = ""; return; } });
 
   if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
   // «Installa come app» (Chrome, Edge): un collegamento con la sua icona, in una finestra sua; dentro Thule non serve
@@ -698,16 +912,16 @@
   window.addEventListener("beforeinstallprompt", e => { if (thule) return; e.preventDefault(); installa = e; $("installa").hidden = false; });
   $("installa").addEventListener("click", async () => { if (!installa) return; installa.prompt(); try { await installa.userChoice; } catch (e) {} installa = null; $("installa").hidden = true; });
   window.addEventListener("appinstalled", () => { $("installa").hidden = true; });
-  // dentro Thule: «Apri con Thule» (thule://ricevi) arriva come messaggio dal ponte, gia' controllato da Thule; qui si ricontrolla
+  // dentro Thule: «Apri con Thule» (thule://ricevi) arriva come messaggio dal ponte, gia' controllato da Thule; qui si ricontrolla.
+  // Si passa a Ricevi; i link che si stanno mandando continuano nella zona Invia
   if (thule) thule.addEventListener("message", ev => {
     const m = ev.data || {};
     if (m.cmd !== "ricevi" || typeof m.link !== "string") return;
     const i = m.link.indexOf("#v1."); if (i < 0) return;
-    try { C.leggiLink(m.link.slice(i)); } catch (e) { return; }
-    // se qui si sta gia' condividendo, la parte di chi manda resta visibile: ricevere si aggiunge sotto
-    if (!tutteLeCondivisioni.size) $("manda").hidden = true;
-    ricevi(m.link.slice(i));
+    apriRicevuto(m.link.slice(i));
   });
-  if (location.hash.startsWith("#v1.")) ricevi(location.hash); else manda();
+  // avvio: la zona Invia lavora sempre (i link salvati ripartono); un link nell'indirizzo apre Ricevi
+  manda();
+  if (location.hash.startsWith("#v1.")) ricevi(location.hash); else scegliModo("invia");
   avvisaThule("pronta", {});
 })();
