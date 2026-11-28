@@ -12,6 +12,10 @@
     "file-import": '<path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M5 13v-8a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-5.5m-9.5 -2h7m-3 -3l3 3l-3 3" />',
     "alert-triangle": '<path d="M12 9v4" /><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0" /><path d="M12 16h.01" />',
     "check": '<path d="M5 12l5 5l10 -10" />',
+    "eye": '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" />',
+    "pencil": '<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" /><path d="M13.5 6.5l4 4" />',
+    "ban": '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M5.7 5.7l12.6 12.6" />',
+    "settings": '<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" /><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />',
     "device-desktop": '<path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10z" /><path d="M7 20h10" /><path d="M9 16v4" /><path d="M15 16v4" />',
     "lock": '<path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z" /><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" /><path d="M8 11v-4a4 4 0 1 1 8 0v4" />', "x": '<path d="M18 6l-12 12" /><path d="M6 6l12 12" />',
     "copy": '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />'
@@ -311,16 +315,11 @@
 
   function manda() {
     $("manda").hidden = false;
-    const durata = segmenti("durata"), massimo = segmenti("massimo");
+    const durata = () => Number($("durata").value), massimo = () => Number($("massimo").value);
     let files = [];
     const preparando = () => !$("prepara").hidden;
     // «Chiedi prima di mandare»: spento di default (chi ha il link scarica subito); con scadenza «Mai» si accende da solo
-    // le opzioni stanno in una riga sola che si apre al clic
-    const ETICHETTE = { 3600: "1 ora", 86400: "24 ore", 604800: "7 giorni" };
-    const riassuntoOpzioni = () => { $("riassuntoOpzioni").textContent = (durata() ? "Scade tra " + ETICHETTE[durata()] : "Nessuna scadenza") + " · " + (massimo() ? "max " + massimo() + " download" : "download illimitati") + " · " + ($("chiediPrima").checked ? "con conferma" : "senza conferma"); };
-    $("durata").addEventListener("click", () => { if (durata() === 0) $("chiediPrima").checked = true; riassuntoOpzioni(); });
-    $("massimo").addEventListener("click", riassuntoOpzioni); $("chiediPrima").addEventListener("change", riassuntoOpzioni);
-    riassuntoOpzioni();
+    $("durata").addEventListener("change", () => { if (durata() === 0) $("chiediPrima").checked = true; });
     $("incolla").hidden = !thule;      // nel browser un link si apre dalla barra degli indirizzi; in Thule si incolla qui
     const disegnaScelti = () => {
       const box = $("scelti"); box.textContent = "";
@@ -413,7 +412,7 @@
       // il link porta sempre alla pagina pubblica: dentro Thule la pagina gira su https://thule.condividi/, che esiste solo li'
       const link = C.faiLink(location.origin === "https://thule.condividi" ? "https://dakrigh.github.io/thulefiles/" : location.origin + location.pathname, id, segreto);
       // «Mai»: va bene perché si puo' far chiedere ogni volta (si accende da solo), e la revoca resta sempre
-      const c = { id, segreto, link, creata: Date.now(), scade: durata() > 0 ? Date.now() + durata() * 1000 : Infinity, max: massimo(), scaricati: 0, revocata: false, chiedere, sessioni: [],
+      const c = { id, segreto, link, creata: Date.now(), durata: durata(), scade: durata() > 0 ? Date.now() + durata() * 1000 : Infinity, max: massimo(), scaricati: 0, revocata: false, chiedere, sessioni: [],
         files: voci.map(v => ({ nome: v.nome, misura: v.misura, sha256: v.sha256, ultima: v.ultima, maniglia: v.maniglia, anteprima: v.anteprima })) };
       $("prepara").hidden = true; $("incolla").hidden = true; $("nuovo").hidden = false;
       try { await navigator.clipboard.writeText(link); } catch (e) {}
@@ -465,7 +464,7 @@
         for (let a = 0; a < file.size; a += P) sha.aggiungi(new Uint8Array(await file.slice(a, a + P).arrayBuffer()));
         f.misura = file.size; f.ultima = file.lastModified; f.sha256 = sha.fine(); cambiate = true;
       }
-      voci.push({ nome: f.nome, misura: f.misura, sha256: f.sha256, maniglia: f.maniglia, anteprima: f.anteprima || null, leggi: async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer()) });
+      voci.push({ nome: f.nome, misura: f.misura, sha256: f.sha256, maniglia: f.maniglia, anteprima: f.anteprima || null, file, leggi: async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer()) });
     }
     if (!voci.length) { await Archivio.togli(c.id); return; }
     if (cambiate) await Archivio.metti(c);
@@ -491,14 +490,46 @@
     const senza = elenco.filter(f => !f.maniglia).length;
     if (senza) { q("nonRicorda").hidden = false; q("nonRicorda").textContent = senza === elenco.length ? "Questo browser non ritrova i file dopo un riavvio: chiudendo la pagina il link smette di funzionare." : senza + " file incollati non saranno disponibili dopo un riavvio."; }
     const registro = t => { q("registro").prepend(el("li", "", ora() + "  " + t)); };
+    // la lista dei file del link. In «Modifica file»: una casella per file e le azioni sui selezionati (togliere, spostare in un link nuovo)
+    const scelti = new Set();
     const disegnaFile = () => {
       const box = q("file"); box.textContent = "";
+      for (const k of Array.from(scelti)) if (!elenco.some(f => f.sha256 + f.nome === k)) scelti.delete(k);
       elenco.forEach((f, i) => {
-        const r = el("div", "file-riga"), x = el("button", "tasto piatto icona", null); x.type = "button"; x.title = "Togli dal link"; x.setAttribute("aria-label", "Togli " + f.nome); x.innerHTML = svg("x");
+        const k = f.sha256 + f.nome, r = el("div", "file-riga" + (scelti.has(k) ? " scelta" : ""));
+        const s = el("input", "casella"); s.type = "checkbox"; s.checked = scelti.has(k); s.title = "Seleziona"; s.setAttribute("aria-label", "Seleziona " + f.nome);
+        s.onchange = () => { if (s.checked) scelti.add(k); else scelti.delete(k); disegnaFile(); };
+        const x = el("button", "tasto piatto icona", null); x.type = "button"; x.title = "Togli dal link"; x.setAttribute("aria-label", "Togli " + f.nome); x.innerHTML = svg("x");
         x.disabled = elenco.length < 2 || !!chiusa(c);
-        x.onclick = () => { elenco = elenco.filter((_, j) => j !== i); c.files = c.files.filter(g => !(g.nome === f.nome && g.sha256 === f.sha256)); salva(); registro("tolto «" + f.nome + "»"); aggiorna(); };
-        r.append(miniatura(f.anteprima, f.nome), el("span", "nome", f.nome), el("span", "num tenue", misura(f.misura)), el("span", ""), x); r.title = f.nome; box.appendChild(r);
+        x.onclick = () => togli([k]);
+        const vedi = el("button", "tasto piatto icona", null); vedi.type = "button"; vedi.title = "Apri il file in una scheda per vederlo"; vedi.setAttribute("aria-label", "Apri " + f.nome); vedi.innerHTML = svg("eye");
+        vedi.hidden = !!thule || !f.file; vedi.onclick = () => { const u = URL.createObjectURL(f.file.type ? f.file : new Blob([f.file], { type: tipoDi(f.nome) })); window.open(u, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+        r.append(s, miniatura(f.anteprima, f.nome), el("span", "nome", f.nome), el("span", "num tenue", misura(f.misura)), vedi, x); r.title = f.nome; box.appendChild(r);
       });
+      const n = scelti.size, barra = q("azioniGruppo");
+      barra.hidden = !carta.classList.contains("modifica") || !n;
+      q("contoScelti").textContent = n === 1 ? "1 file selezionato" : n + " file selezionati";
+      q("togliScelti").disabled = n >= elenco.length || !!chiusa(c);
+      q("spostaScelti").disabled = !n || !!chiusa(c);
+    };
+    const togli = chiavi => {
+      if (chiavi.length >= elenco.length) return;
+      const via = elenco.filter(f => chiavi.includes(f.sha256 + f.nome));
+      elenco = elenco.filter(f => !chiavi.includes(f.sha256 + f.nome)); c.files = c.files.filter(g => !chiavi.includes(g.sha256 + g.nome));
+      chiavi.forEach(k => scelti.delete(k)); salva(); registro("tolti " + via.map(f => "«" + f.nome + "»").join(", ")); aggiorna();
+    };
+    q("togliScelti").onclick = () => togli(Array.from(scelti));
+    // i selezionati vanno in un link nuovo, con le stesse impostazioni (poi si cambiano dalle sue Impostazioni)
+    q("spostaScelti").onclick = async () => {
+      const chiavi = Array.from(scelti), voci = elenco.filter(f => chiavi.includes(f.sha256 + f.nome)); if (!voci.length) return;
+      const id = C.b64(C.casuale(16)), segreto = C.b64(C.casuale(32));
+      const link = C.faiLink(location.origin === "https://thule.condividi" ? "https://dakrigh.github.io/thulefiles/" : location.origin + location.pathname, id, segreto);
+      const c2 = { id, segreto, link, creata: Date.now(), durata: c.durata, scade: c.scade, max: c.max, scaricati: 0, revocata: false, chiedere: c.chiedere, sessioni: [],
+        files: voci.map(v => { const g = c.files.find(x => x.sha256 === v.sha256 && x.nome === v.nome) || {}; return { nome: v.nome, misura: v.misura, sha256: v.sha256, ultima: g.ultima, maniglia: v.maniglia || null, anteprima: v.anteprima || null }; }) };
+      if (chiavi.length < elenco.length) togli(chiavi);
+      try { await navigator.clipboard.writeText(link); } catch (e) {}
+      avvisaThule("link", { link });
+      avviaCondivisione(c2, voci.map(v => Object.assign({}, v)), false);
     };
     const aggiorna = () => { totale = elenco.reduce((s, f) => s + f.misura, 0); disegnaFile(); aggiornaStato(); };
     q("aggiungi").onclick = async () => {
@@ -514,17 +545,25 @@
         const sha = new C.Sha256(), P = 8 * 1048576; for (let a = 0; a < f.size; a += P) sha.aggiungi(new Uint8Array(await f.slice(a, a + P).arrayBuffer()));
         const v = { nome: f.name, misura: f.size, sha256: sha.fine(), ultima: f.lastModified, maniglia: f._maniglia || null, anteprima: await faiMiniatura(f) };
         c.files.push(Object.assign({}, v));
-        elenco = elenco.concat([Object.assign({}, v, { leggi: async (a, z) => new Uint8Array(await f.slice(a, z).arrayBuffer()) })]);
+        elenco = elenco.concat([Object.assign({}, v, { file: f, leggi: async (a, z) => new Uint8Array(await f.slice(a, z).arrayBuffer()) })]);
         registro("aggiunto «" + f.name + "»");
       }
       b.disabled = false; b.textContent = "+ Aggiungi file a questo link"; salva(); aggiorna();
     };
     registro((ripresa ? "ripresi " : "condivisi ") + elenco.map(f => f.nome).join(", ") + " (" + misura(totale) + ")");
-    const lampo = () => { q("copiaTesto").textContent = "✓ Copiato"; setTimeout(() => { q("copiaTesto").textContent = "Copia"; }, 700); };
+    const lampo = () => { q("copiaTesto").textContent = "✓ Copiato"; setTimeout(() => { q("copiaTesto").textContent = "Copia link"; }, 900); };
     q("copia").onclick = async () => { try { await navigator.clipboard.writeText(c.link); } catch (e) {} avvisaThule("link", { link: c.link }); lampo(); };
 
     const valida = () => chiusa(c);
     setTimeout(disegnaFile, 0);
+    q("modifica").onclick = () => { const su = !carta.classList.contains("modifica"); carta.classList.toggle("modifica", su); q("modifica").setAttribute("aria-pressed", su); q("aggiungi").hidden = !su; disegnaFile(); };
+    q("impostazioni").onclick = () => { const p = q("pannello"), su = p.hidden; p.hidden = !su; if (su) mostra(p); q("impostazioni").setAttribute("aria-expanded", su); };
+    q("selScade").value = String(c.durata != null ? c.durata : isFinite(c.scade) ? 86400 : 0);
+    q("selMax").value = String(c.max); q("selChiedi").checked = !!c.chiedere;
+    const cambiate = cosa => { aggiornaStato.tolta = false; salva(); registro(cosa); aggiornaStato(); disegnaFile(); };
+    q("selScade").onchange = () => { const v = Number(q("selScade").value); c.durata = v; c.scade = v ? Date.now() + v * 1000 : Infinity; if (!v) { c.chiedere = true; q("selChiedi").checked = true; } cambiate("scadenza: " + q("selScade").selectedOptions[0].textContent); };
+    q("selMax").onchange = () => { c.max = Number(q("selMax").value); cambiate("download massimi: " + q("selMax").selectedOptions[0].textContent); };
+    q("selChiedi").onchange = () => { c.chiedere = q("selChiedi").checked; cambiate(c.chiedere ? "ogni richiesta chiede conferma" : "si scarica senza conferma"); };
     const persone = new Map(), perReq = new Map();
     const persona = d => {
       const chiave = d.sessione ? "s:" + d.sessione : d.req;
@@ -589,7 +628,7 @@
     }
     const inLinea = () => {
       const no = valida(), si = attiva && attiva.inLinea();
-      q("inLinea").className = "presenza mini " + (no ? "chiuso" : si ? "acceso" : attiva ? "offline" : "cerca");
+      q("inLinea").className = "presenza breve " + (no ? "chiuso" : si ? "acceso" : attiva ? "offline" : "cerca");
       q("inLineaTesto").textContent = no ? "Chiuso" : si ? "Online" : attiva ? "Offline · nuovo tentativo" : "Connessione…";
     };
     const giro = setInterval(() => {
@@ -603,7 +642,7 @@
         attiva = await C.Mittente({
           id: c.id, segreto: c.segreto, get files() { return elenco; }, valida,
           // «Chiedi prima di mandare»: acceso, ogni richiesta aspetta Accetta/Rifiuta; spento, chi ha il link scarica subito (dentro scadenza e massimo)
-          chiedi: !c.chiedere ? null : d => new Promise(ok => {
+          chiedi: d => !c.chiedere ? accetta(d) : new Promise(ok => {
             Paesi.carica();
             const p = persona(d);
             if (p.giaAccettato) { conta(p, d); p.stato = "accettato"; registro("«" + d.nome + "» si è ricollegato"); aggiornaStato(); disegna(); return ok(true); }   // gia' accettato: riprende senza richiedere
@@ -642,7 +681,7 @@
       } catch (e) { q("titolo").textContent = "Errore di rete: " + e.message + ". Ricarica la pagina."; }
     })();
     // revoca: conferma col pieno rosso; chi sta scaricando si ferma subito
-    const revoca = () => { c.revocata = true; if (attiva) attiva.chiudi(); registro("revocato"); Archivio.togli(c.id); aggiornaStato(); q("revoca").disabled = true; };
+    const revoca = () => { c.revocata = true; if (attiva) attiva.chiudi(); registro("revocato"); Archivio.togli(c.id); aggiornaStato(); carta.classList.add("revocata"); carta.querySelectorAll(".comandi .tasto:not([data-r=copia]), .pannello-link select, .pannello-link input").forEach(e => { e.disabled = true; }); };
     q("revoca").onclick = () => {
       const d = $("conferma");
       $("confermaNo").onclick = () => d.close();

@@ -253,8 +253,8 @@ body.trascina .rilascio .ico { color: var(--id); animation: su-giu 500ms ease-in
 .carta-fondo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .carta-fondo .registro { flex: 1; }
 .tasto.revoca { color: var(--rosso); }
-.presenza.mini { padding: 0; border: 0; background: none; align-items: center; gap: 8px; font-weight: var(--grassetto); }
-.presenza.mini .pallino { margin-top: 0; }
+.presenza.breve { padding: 0; border: 0; background: none; align-items: center; gap: 8px; font-weight: var(--grassetto); }
+.presenza.breve .pallino { margin-top: 0; }
 .riga-azione { flex-direction: row; align-items: center; justify-content: space-between; }
 .riga-azione p { margin: 0; }
 .incolla { margin-top: 2px; }
@@ -279,3 +279,38 @@ body.trascina .rilascio .ico { color: var(--id); animation: su-giu 500ms ease-in
 .aggiungi { align-self: flex-start; background: none; border: 0; padding: 0; height: 24px; font: var(--grassetto) 12.5px var(--sans); cursor: pointer; }
 #rigaNome .tasto.piatto { white-space: nowrap; }
 .testata img { flex: none; }
+
+/* ── controlli visibili: menu a tendina, interruttore, pulsanti con icona e testo ── */
+.impostazioni { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.controllo { display: flex; flex-direction: column; gap: 4px; font: var(--grassetto) 11.5px var(--sans); color: var(--tenue); cursor: pointer; }
+.controllo select.campo { width: 140px; height: 32px; padding: 0 28px 0 10px; color: var(--testo); cursor: pointer; appearance: none;
+  background: var(--sup2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239c9cad' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E") no-repeat right 10px center; }
+.controllo select.campo:hover { background-color: var(--sup3); }
+.controllo.interr { flex-direction: row; align-items: center; gap: 10px; height: 32px; font-size: 12.5px; color: var(--testo); }
+.comandi { display: flex; flex-wrap: wrap; gap: 8px; }
+.comandi .tasto, .carta .tasto, #prepara .tasto { display: inline-flex; align-items: center; gap: 6px; }
+.tasto .ico svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tasto.revoca { color: var(--rosso); margin-left: auto; }
+.tasto[aria-pressed="true"], .tasto[aria-expanded="true"] { background: var(--id-tenue); color: var(--id-ink); }
+.pannello-link { padding: 12px; border-radius: var(--r-tasto); background: var(--sup); }
+.carta:not(.modifica) .file-lista .tasto.icona { display: none; }
+.carta.revocata { opacity: .6; }
+button, .tasto, select, summary, label.controllo, .rilascio, input[type="checkbox"] { cursor: pointer; }
+button:disabled, select:disabled { cursor: not-allowed; }
+@media (max-width: 420px) { .tasto.revoca { margin-left: 0; } .controllo select.campo { width: 100%; } .controllo { flex: 1 1 140px; } }
+.carta [data-r="aggiungi"] { align-self: flex-start; }
+
+/* ── selezione dei file: casella per file (solo in Modifica file) e azioni sui selezionati ── */
+.file-lista .file-riga { grid-template-columns: 32px 1fr auto auto; }
+.carta.modifica .file-lista .file-riga { grid-template-columns: 20px 32px 1fr auto auto; }
+.file-lista .casella { width: 16px; height: 16px; margin: 0; accent-color: var(--id); cursor: pointer; }
+.carta:not(.modifica) .file-lista .casella { display: none; }
+.file-riga.scelta { box-shadow: inset 0 0 0 1px var(--id); }
+.azioni-gruppo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-tasto); background: var(--id-tenue); }
+.azioni-gruppo > span { margin-right: auto; font-weight: var(--grassetto); color: var(--testo); }
+.file-lista .file-riga { animation: none; }
+.file-lista .file-riga { grid-template-columns: 32px 1fr auto auto auto; }
+.carta.modifica .file-lista .file-riga { grid-template-columns: 20px 32px 1fr auto auto auto; }
+.protezione summary::after { content: ""; width: 7px; height: 7px; margin: 0 4px 3px auto; border-right: 2px solid var(--tenue); border-bottom: 2px solid var(--tenue); transform: rotate(45deg); transition: transform var(--t-pillola) var(--curva); }
+.protezione[open] summary::after { transform: rotate(-135deg); margin-bottom: -3px; }
+.protezione summary:hover::after { border-color: var(--testo); }

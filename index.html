@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src blob:; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>ThuleFiles</title>
 <meta name="description" content="File da un PC all'altro, direttamente e cifrati. Apri il link nel browser e scarica: nessun server, nessun account, niente da installare.">
@@ -51,14 +51,11 @@
       <div class="testa-elenco" id="testaScelti" hidden><span id="sommarioScelti"></span><button class="tasto piatto piccolo" id="togliTutti" type="button">Svuota</button></div>
       <div id="scelti" hidden></div>
       <label class="aggiungi ink" for="file" id="aggiungi" hidden>+ Aggiungi file</label>
-      <details class="opzioni">
-        <summary><span id="riassuntoOpzioni"></span><span class="ink">Modifica</span></summary>
-        <div class="opzione"><span class="etichetta">Scadenza</span>
-          <div class="segmenti" id="durata"><span class="pillola"></span><button type="button" data-v="3600">1 ora</button><button type="button" data-v="86400" aria-pressed="true">24 ore</button><button type="button" data-v="604800">7 giorni</button><button type="button" data-v="0">Mai</button></div></div>
-        <div class="opzione"><span class="etichetta">Download massimi</span>
-          <div class="segmenti" id="massimo"><span class="pillola"></span><button type="button" data-v="1">1</button><button type="button" data-v="5" aria-pressed="true">5</button><button type="button" data-v="20">20</button><button type="button" data-v="0">Illimitati</button></div></div>
-        <div class="opzione"><label class="etichetta" for="chiediPrima">Conferma ogni richiesta</label><input class="interruttore" id="chiediPrima" type="checkbox"></div>
-      </details>
+      <div class="impostazioni">
+          <label class="controllo" title="Dopo quanto tempo il link smette di funzionare">Scadenza<select class="campo" id="durata"><option value="3600">1 ora</option><option value="86400" selected>24 ore</option><option value="604800">7 giorni</option><option value="0">Mai</option></select></label>
+          <label class="controllo" title="Quante persone possono scaricare con questo link">Download massimi<select class="campo" id="massimo"><option value="1">1</option><option value="5" selected>5</option><option value="20">20</option><option value="0">Illimitati</option></select></label>
+          <label class="controllo interr" title="Se acceso, ogni richiesta aspetta che tu prema Accetta"><input class="interruttore" type="checkbox" id="chiediPrima" aria-label="Chiedi prima di mandare">Chiedi prima di mandare</label>
+      </div>
       <div class="fondo"><button class="tasto principale" id="crea" type="button" disabled>Crea link</button></div>
     </div>
 
@@ -66,16 +63,28 @@
     <div id="condivisioni"></div>
     <template id="modelloCondivisione">
       <article class="riquadro carta">
-        <div class="carta-testa"><span class="presenza mini cerca" data-r="inLinea"><span class="pallino"></span><span data-r="inLineaTesto">Connessione…</span></span><span class="tenue piccolo" data-r="titolo">Link copiato negli appunti</span></div>
-        <div class="linea"><input class="campo largo mono" data-r="link" type="text" readonly spellcheck="false" aria-label="Link"><button class="tasto" data-r="copia" type="button"><span class="ico ico-18" data-ico="copy"></span><span data-r="copiaTesto">Copia</span></button></div>
+        <div class="carta-testa"><span class="presenza breve cerca" data-r="inLinea"><span class="pallino"></span><span data-r="inLineaTesto">Connessione…</span></span><span class="tenue piccolo" data-r="titolo">Link copiato negli appunti</span></div>
+        <input class="campo largo mono" data-r="link" type="text" readonly spellcheck="false" aria-label="Link" title="Il link da mandare">
+        <div class="comandi">
+          <button class="tasto principale" data-r="copia" type="button" title="Copia il link negli appunti"><span class="ico ico-18" data-ico="copy"></span><span data-r="copiaTesto">Copia link</span></button>
+          <button class="tasto" data-r="modifica" type="button" title="Aggiungi o togli file da questo link" aria-pressed="false"><span class="ico ico-18" data-ico="pencil"></span>Modifica file</button>
+          <button class="tasto" data-r="impostazioni" type="button" title="Scadenza, download massimi, conferma delle richieste" aria-expanded="false"><span class="ico ico-18" data-ico="settings"></span>Impostazioni</button>
+          <button class="tasto revoca" data-r="revoca" type="button" title="Disattiva il link per tutti, subito"><span class="ico ico-18" data-ico="ban"></span>Revoca</button>
+        </div>
+        <div class="impostazioni pannello-link" data-r="pannello" hidden>
+          <label class="controllo" title="Dopo quanto tempo il link smette di funzionare">Scadenza<select class="campo" data-r="selScade"><option value="3600">1 ora</option><option value="86400" selected>24 ore</option><option value="604800">7 giorni</option><option value="0">Mai</option></select></label>
+          <label class="controllo" title="Quante persone possono scaricare con questo link">Download massimi<select class="campo" data-r="selMax"><option value="1">1</option><option value="5" selected>5</option><option value="20">20</option><option value="0">Illimitati</option></select></label>
+          <label class="controllo interr" title="Se acceso, ogni richiesta aspetta che tu prema Accetta"><input class="interruttore" type="checkbox" data-r="selChiedi" aria-label="Chiedi prima di mandare">Chiedi prima di mandare</label>
+        </div>
         <p class="tenue piccolo" data-r="riassunto"></p>
         <div class="file-lista" data-r="file"></div>
-        <button class="aggiungi ink" data-r="aggiungi" type="button">+ Aggiungi file a questo link</button>
+        <div class="azioni-gruppo" data-r="azioniGruppo" hidden><span class="tenue" data-r="contoScelti"></span><button class="tasto" data-r="togliScelti" type="button" title="Togli dal link i file selezionati"><span class="ico ico-18" data-ico="x"></span>Togli</button><button class="tasto" data-r="spostaScelti" type="button" title="Crea un link nuovo, con impostazioni proprie, per i file selezionati"><span class="ico ico-18" data-ico="file-import"></span>Sposta in un nuovo link</button></div>
+        <button class="tasto" data-r="aggiungi" type="button" hidden title="Scegli altri file da mettere in questo link"><span class="ico ico-18" data-ico="file-import"></span>Aggiungi file</button>
         <p class="attenzione piccolo" data-r="nonRicorda" hidden></p>
         <div class="flusso" data-r="flusso" hidden aria-hidden="true"><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span>tu</span><span class="pista"><i></i><i></i><i></i><i></i></span><span class="pc"><span class="ico ico-24" data-ico="device-desktop"></span>destinatario</span></div>
         <p class="vuoto" data-r="vuoto">Nessuno ha ancora aperto il link. Il download parte dal tuo PC: lascialo acceso.</p>
         <div data-r="sezioni"></div>
-        <div class="carta-fondo"><details class="registro"><summary>Registro</summary><ol data-r="registro"></ol></details><button class="tasto piatto piccolo revoca" data-r="revoca" type="button">Revoca</button></div>
+        <details class="registro"><summary title="Cosa è successo a questo link">Registro</summary><ol data-r="registro"></ol></details>
       </article>
     </template>
 
@@ -95,7 +104,7 @@
     </div>
   </section>
 
-  <details class="protezione">
+  <details class="riquadro protezione">
     <summary><span class="ico ico-18" data-ico="lock"></span>Sicurezza</summary>
     <ul>
       <li><b>Nessun server conserva i file.</b> Passano direttamente dal PC del mittente a quello del destinatario.</li>
