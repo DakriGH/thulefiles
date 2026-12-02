@@ -14,7 +14,7 @@
 "use strict";
 (function (glob) {
   const VERSIONE = 1, PEZZO = 64 * 1024;
-  const BROKER = ["wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"];     // pubblici, di terzi: vedono solo messaggi cifrati
+  const BROKER = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];     // pubblici, di terzi: vedono solo messaggi cifrati
   const ICE = [{ urls: "stun:stun.l.google.com:19302" }];
   const te = new TextEncoder(), td = new TextDecoder();
   const cs = crypto.subtle;
@@ -220,22 +220,18 @@
     });
   }
   async function svuota(dc) { while (dc.bufferedAmount > 4 * 1024 * 1024) await new Promise(r => { dc.bufferedAmountLowThreshold = 1024 * 1024; dc.onbufferedamountlow = () => r(); setTimeout(r, 1000); }); }
-  async function indirizzo(pc) {
-    try {
-      const st = await pc.getStats(); let coppia = null; const cand = {};
-      st.forEach(r => { if (r.type === "transport" && r.selectedCandidatePairId) coppia = st.get(r.selectedCandidatePairId); if (r.type === "remote-candidate") cand[r.id] = r; });
-      if (!coppia) st.forEach(r => { if (r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) coppia = r; });
-      const c = coppia && cand[coppia.remoteCandidateId];
-      if (!c) return "sconosciuto";
-      const ip = c.address || c.ip || "";
-      if (!ip) return "nascosto dal browser";
-      return ip.endsWith(".local") ? "nascosto dal browser (" + (c.candidateType || "host") + ")" : ip + " (" + (c.candidateType === "srflx" ? "pubblico" : c.candidateType === "relay" ? "relay" : "rete locale") + ")";
-    } catch (e) { return "sconosciuto"; }
+  // il tipo di dispositivo, l'unica cosa (oltre al nome facoltativo) che chi scarica fa sapere a chi manda. Da una versione vecchia
+  // arriva ancora il browser completo: se ne ricava solo il tipo, e il resto si butta. L'IP non si calcola, non si mostra, non si salva
+  const DISPOSITIVI = ["windows", "mac", "iphone", "ipad", "android", "linux", "altro"];
+  function tipoDispositivo(s) {
+    s = String(s || "");
+    if (DISPOSITIVI.indexOf(s) >= 0) return s;
+    return /iPhone/.test(s) ? "iphone" : /iPad/.test(s) ? "ipad" : /Android/.test(s) ? "android" : /Windows/.test(s) ? "windows" : /Mac OS|Macintosh/.test(s) ? "mac" : /Linux|CrOS/.test(s) ? "linux" : "altro";
   }
 
   // ================= chi MANDA: ascolta sul nome derivato dal segreto, fa la stretta di mano, chiede a chi manda di accettare, manda i pezzi
   // opz: { id, segreto(b64), nome, misura, sha256, leggi(inizio, fine) -> Promise<Uint8Array>, valida() -> null | "scaduto"/"revocato"/"esaurito",
-  //        chiedi({req, nome, browser, ip}) -> Promise<bool>, evento(tipo, dati), manometti(bool, solo collaudo) }
+  //        chiedi({req, nome, dispositivo, sessione}) -> Promise<bool>, evento(tipo, dati), manometti(bool, solo collaudo) }
   async function Mittente(opz) {
     const idB = deb64(opz.id), k = await chiavi(deb64(opz.segreto), idB);
     const segnale = new Segnale(k.mittente, k), conn = {}, inAnticipo = {}, fermati = new Set(), avvio = Date.now();
@@ -270,12 +266,11 @@
       const chi = await prossimo(dc);
       if (chi.t !== "chi" || !(await macGiusto(k, chi.mac, "R", nS, ciao.nR))) { dc.send(JSON.stringify({ t: "no", perche: "segreto" })); throw new Error("stretta di mano fallita: segreto sbagliato"); }
       const dati = await decifraJson(k, chi.dati, "chi|" + nS);
-      const nome = String(dati.nome || "").slice(0, 60) || "(senza nome)", browser = String(dati.browser || "").slice(0, 200), sessione = String(dati.sessione || "").slice(0, 40);
+      const nome = String(dati.nome || "").slice(0, 60) || "(senza nome)", dispositivo = tipoDispositivo(dati.dispositivo || String(dati.browser || "").slice(0, 300)), sessione = String(dati.sessione || "").slice(0, 40);
       let no = opz.valida();
       if (no) { dc.send(JSON.stringify({ t: "no", perche: no })); opz.evento("negata", { req, nome, perche: no }); return; }
-      const ip = await indirizzo(pc);
       // «Chiedi prima di mandare»: se c'e' chiedi, decide chi manda; altrimenti si accetta da soli (dentro scadenza e massimo)
-      const si = await (opz.chiedi ? opz.chiedi({ req, nome, browser, ip, sessione }) : opz.accetta({ req, nome, browser, ip, sessione }));
+      const si = await (opz.chiedi ? opz.chiedi({ req, nome, dispositivo, sessione }) : opz.accetta({ req, nome, dispositivo, sessione }));
       no = opz.valida();
       if (no === "esaurito") no = null;      // lo scaricamento appena accettato conta gia' nel numero: qui contano solo revoca e scadenza
       if (!si || no) { dc.send(JSON.stringify({ t: "no", perche: no || "rifiutato" })); opz.evento("negata", { req, nome, perche: no || "rifiutato" }); return; }
@@ -345,7 +340,7 @@
       const sfida = await prossimo(dc);
       if (sfida.t === "no") return { ok: false, perche: sfida.perche };
       if (sfida.t !== "sfida" || !(await macGiusto(k, sfida.mac, "S", nR, sfida.nS))) return { ok: false, perche: "il mittente non conosce il segreto" };
-      dc.send(JSON.stringify({ t: "chi", mac: await mac(k, "R", sfida.nS, nR), dati: await cifraJson(k, { nome: opz.nome, browser: navigator.userAgent, sessione: opz.sessione || "" }, "chi|" + sfida.nS) }));
+      dc.send(JSON.stringify({ t: "chi", mac: await mac(k, "R", sfida.nS, nR), dati: await cifraJson(k, { nome: opz.nome, dispositivo: tipoDispositivo(navigator.userAgent), sessione: opz.sessione || "" }, "chi|" + sfida.nS) }));
       opz.stato("In attesa che chi manda accetti la tua richiesta…", "attesa");
       const r = await prossimo(dc);
       if (r.t === "no") return { ok: false, perche: r.perche };

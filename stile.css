@@ -650,3 +650,19 @@ html[data-app="thule"].modo-ricevi { --verde: var(--accento); }
 .chat { background: color-mix(in srgb, var(--sup), var(--id) 3%); border: 1px solid var(--bordo); border-radius: var(--r-binario); padding: 10px; }
 .notifica > .ico { color: var(--id); flex: none; }
 .vi-freccia .ico { width: 24px; height: 24px; }
+
+/* ── Privacy e piede della pagina ── */
+.piede { margin: 18px 0 8px; text-align: center; font-size: 11.5px; color: var(--tenue); }
+.piede a { color: var(--tenue); text-decoration: underline; text-underline-offset: 2px; }
+.piede a:hover { color: var(--testo); }
+.informativa { max-width: 760px; }
+.informativa .riquadro { display: block; margin-top: 14px; }
+.informativa h2 { font: var(--grassetto) 16px var(--titolo); margin: 18px 0 8px; }
+.informativa h2:first-child { margin-top: 2px; }
+.informativa p { line-height: 1.55; margin: 0 0 10px; color: var(--testo); }
+.informativa a { color: var(--id-ink); }
+.informativa code { font: 12px var(--mono); }
+.tabella { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tabella th, .tabella td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--bordo); line-height: 1.45; }
+.tabella th { color: var(--tenue); font-weight: var(--grassetto); border-top: 0; }
+@media (max-width: 620px) { .tabella, .tabella tr, .tabella td { display: block; width: 100%; } .tabella tr:first-child { display: none; } .tabella tr { padding: 8px 0; border-top: 1px solid var(--bordo); } .tabella td { border: 0; padding: 3px 0; } }

@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob:; frame-src blob:; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob:; frame-src blob:; connect-src 'self' wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>ThuleFiles</title>
 <meta name="description" content="File da un PC all'altro, direttamente e cifrati. Apri il link nel browser e scarica: nessun server, nessun account, niente da installare.">
@@ -175,12 +175,13 @@
       <li data-en="Double encryption (DTLS and AES-256-GCM) and a SHA-256 check on every file.">Doppia cifratura (DTLS e AES-256-GCM) e impronta SHA-256 per ogni file.</li>
       <li data-en="The key is in the link, after the #: no server sees it.">La chiave è nel link, dopo il #: nessun server la vede.</li>
       <li data-en="Two public brokers connect the PCs and only see encrypted messages.">Due broker pubblici mettono in contatto i PC e vedono solo messaggi cifrati.</li>
-      <li data-en="As in a video call, the two PCs see each other&#39;s IP.">Come in una videochiamata, i due PC vedono l&#39;IP l&#39;uno dell&#39;altro.</li>
+      <li data-en="To connect directly the two PCs exchange their IP addresses, as in a video call: ThuleFiles does not show them or save them.">Per collegarsi diretti i due PC si scambiano l&#39;indirizzo IP, come in una videochiamata: ThuleFiles non lo mostra e non lo salva.</li>
+      <li data-en="Whoever shares sees only the optional name and the type of device.">Chi condivide vede solo il nome facoltativo e il tipo di dispositivo.</li>
       <li><span data-en="Open source:">Codice aperto:</span> <a href="https://github.com/DakriGH/thulefiles" rel="noopener noreferrer">github.com/DakriGH/thulefiles</a></li>
     </ul>
   </details>
 
-  <footer><p id="attribuzione" hidden><span data-en="Countries from">Paesi da</span> <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a>, CC BY 4.0</p></footer>
+  <footer class="piede"><a href="../privacy.html" data-en="Privacy">Privacy</a> · <a href="https://github.com/DakriGH/thulefiles/blob/main/LICENSE" rel="noopener noreferrer" data-en="License (MIT)">Licenza (MIT)</a> · <span data-en="No cookies, no tracking">Nessun cookie, nessun tracciamento</span></footer>
 </main>
 
 <div class="velo-rilascio" id="veloRilascio" hidden><div class="dentro"><span class="ico ico-24" data-ico="file-import"></span><b></b><span data-en="Files and folders">File e cartelle</span></div></div>

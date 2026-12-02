@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="it" data-app="thule" data-densita="comoda">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Privacy · ThuleFiles</title>
+<meta name="description" content="Informativa sulla privacy di ThuleFiles: cosa passa, a chi, perché e per quanto.">
+<link rel="icon" href="icona.svg" type="image/svg+xml">
+<link rel="stylesheet" href="base.css?v=2.0.25">
+<link rel="stylesheet" href="stile.css?v=2.0.25">
+</head>
+<body>
+<main class="informativa">
+  <header class="testata"><img src="icona.svg" alt="" width="32" height="32"><div class="marchio"><h1>ThuleFiles · Privacy</h1><p><a href="./">← ThuleFiles</a> · <a href="#en">English</a></p></div></header>
+
+  <section class="riquadro" lang="it">
+    <h2>In breve</h2>
+    <p>ThuleFiles manda i file <b>direttamente da un computer all'altro</b> (WebRTC), cifrati. Nessun server conserva i tuoi file. Non usiamo cookie, statistiche, pubblicità o account.</p>
+
+    <h2>Cosa passa, a chi, perché, per quanto</h2>
+    <table class="tabella">
+      <tr><th>Chi</th><th>Cosa riceve</th><th>Perché</th><th>Per quanto</th></tr>
+      <tr><td><b>GitHub Pages</b> (GitHub, Inc.), che serve questa pagina</td><td>Come ogni sito: il tuo indirizzo IP e i dati tecnici del browser quando apri la pagina. <b>Non</b> la parte del link dopo il <code>#</code>, che contiene la chiave: il browser non la manda mai.</td><td>Per mostrarti la pagina.</td><td>Secondo l'informativa di GitHub.</td></tr>
+      <tr><td><b>HiveMQ</b> (broker.hivemq.com) ed <b>EMQX</b> (broker.emqx.io), servizi pubblici di messaggi</td><td>Il tuo indirizzo IP e messaggi <b>cifrati</b> con la chiave del link: non possono leggerli, né sapere i nomi dei file.</td><td>Per far trovare i due computer prima del collegamento diretto.</td><td>I messaggi non vengono trattenuti (QoS 0, mai «retained»); i registri di connessione secondo le informative dei due servizi.</td></tr>
+      <tr><td><b>Google</b> (stun.l.google.com, server STUN)</td><td>Il tuo indirizzo IP.</td><td>Per dire al browser il suo indirizzo pubblico, necessario al collegamento diretto.</td><td>Secondo l'informativa di Google.</td></tr>
+      <tr><td><b>L'altro computer</b> (chi manda o chi riceve)</td><td>L'indirizzo IP, perché il collegamento è diretto; da chi riceve, il <b>nome facoltativo</b> e il <b>tipo di dispositivo</b> (per esempio «PC Windows»).</td><td>Per collegarsi e per decidere chi può scaricare.</td><td>ThuleFiles non mostra né salva l'IP o il browser.</td></tr>
+    </table>
+
+    <h2>Cosa resta sul tuo dispositivo</h2>
+    <p>Se condividi, il tuo browser (o l'app Thule) ricorda i link attivi che hai creato: la chiave, le impostazioni e il riferimento ai file sul disco, <b>mai una copia dei file</b>. Servono a farli ripartire dopo un riavvio. Si cancellano quando il link scade o lo revochi; puoi toglierli anche cancellando i dati del sito nel browser.</p>
+
+    <h2>I tuoi diritti</h2>
+    <p>ThuleFiles non ha un server proprio e non raccoglie dati su di te, quindi non ha dati da mostrarti o da cancellare. Per i dati tecnici trattati da GitHub, HiveMQ, EMQX e Google valgono le loro informative. Domande o segnalazioni: <a href="https://github.com/DakriGH/thulefiles/issues" rel="noopener noreferrer">github.com/DakriGH/thulefiles/issues</a>.</p>
+    <p class="tenue">Codice aperto con licenza MIT: <a href="https://github.com/DakriGH/thulefiles" rel="noopener noreferrer">github.com/DakriGH/thulefiles</a>. Ultimo aggiornamento: 2 dicembre 2026.</p>
+  </section>
+
+  <section class="riquadro" lang="en" id="en">
+    <h2>In short</h2>
+    <p>ThuleFiles sends files <b>directly from one computer to another</b> (WebRTC), encrypted. No server keeps your files. We use no cookies, analytics, ads or accounts.</p>
+
+    <h2>What is shared, with whom, why, for how long</h2>
+    <table class="tabella">
+      <tr><th>Who</th><th>What they receive</th><th>Why</th><th>How long</th></tr>
+      <tr><td><b>GitHub Pages</b> (GitHub, Inc.), which serves this page</td><td>Like any website: your IP address and technical browser data when you open the page. <b>Not</b> the part of the link after the <code>#</code>, which holds the key: the browser never sends it.</td><td>To show you the page.</td><td>Under GitHub's privacy statement.</td></tr>
+      <tr><td><b>HiveMQ</b> (broker.hivemq.com) and <b>EMQX</b> (broker.emqx.io), public messaging services</td><td>Your IP address and messages <b>encrypted</b> with the link's key: they cannot read them or learn the file names.</td><td>To let the two computers find each other before the direct connection.</td><td>Messages are not kept (QoS 0, never retained); connection logs under each service's policy.</td></tr>
+      <tr><td><b>Google</b> (stun.l.google.com, STUN server)</td><td>Your IP address.</td><td>To tell the browser its public address, needed for the direct connection.</td><td>Under Google's privacy policy.</td></tr>
+      <tr><td><b>The other computer</b> (sender or receiver)</td><td>The IP address, because the connection is direct; from the receiver, the <b>optional name</b> and the <b>type of device</b> (for example «Windows PC»).</td><td>To connect and to decide who may download.</td><td>ThuleFiles does not show or save the IP or the browser.</td></tr>
+    </table>
+
+    <h2>What stays on your device</h2>
+    <p>If you share, your browser (or the Thule app) remembers the active links you created: the key, the settings and the reference to the files on disk, <b>never a copy of the files</b>. They let the links resume after a restart. They are deleted when the link expires or you revoke it; you can also remove them by clearing the site's data in your browser.</p>
+
+    <h2>Your rights</h2>
+    <p>ThuleFiles has no server of its own and collects no data about you, so it has no data to show you or delete. The technical data handled by GitHub, HiveMQ, EMQX and Google is covered by their policies. Questions or reports: <a href="https://github.com/DakriGH/thulefiles/issues" rel="noopener noreferrer">github.com/DakriGH/thulefiles/issues</a>.</p>
+    <p class="tenue">Open source under the MIT license: <a href="https://github.com/DakriGH/thulefiles" rel="noopener noreferrer">github.com/DakriGH/thulefiles</a>. Last updated: 2 December 2026.</p>
+  </section>
+</main>
+</body>
+</html>

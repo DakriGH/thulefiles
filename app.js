@@ -60,19 +60,8 @@
   const velocita = b => b >= 1048576 ? virgola((b / 1048576).toFixed(1)) + " MB/s" : Math.round(b / 1024) + " KB/s";
   const ora = () => new Date().toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
   const nFile = n => n === 1 ? T("1 file", "1 file") : n + " file" + (EN ? "s" : "");
-  const browser = ua => {
-    if (!ua) return T("browser sconosciuto", "unknown browser");
-    const b = ua.includes("Edg/") ? "Edge" : ua.includes("OPR/") ? "Opera" : ua.includes("Firefox/") ? "Firefox" : ua.includes("Chrome/") ? "Chrome" : ua.includes("Safari/") ? "Safari" : T("un browser", "a browser");
-    const s = ua.includes("Windows") ? "Windows" : ua.includes("Android") ? "Android" : (ua.includes("iPhone") || ua.includes("iPad")) ? "iOS" : ua.includes("Mac OS") ? "macOS" : ua.includes("Linux") ? "Linux" : "";
-    return b + (s ? T(" su ", " on ") + s : "");
-  };
-  // l'IP si mostra accorciato (IPv4 93.45.•••.•••, IPv6 solo il primo blocco); intero solo al clic
-  const ipNudo = s => { const m = /^([0-9a-fA-F:.]+)/.exec(s || ""); return m && /[.:]/.test(m[1]) ? m[1] : null; };
-  const ipCorto = s => {
-    const ip = ipNudo(s); if (!ip) return s || T("sconosciuto", "unknown");
-    if (ip.includes(":")) return ip.split(":")[0] + ":…";
-    const q = ip.split("."); return q.length === 4 ? q[0] + "." + q[1] + ".•••.•••" : ip;
-  };
+  // chi scarica fa sapere solo il nome (facoltativo) e il tipo di dispositivo: niente IP, niente browser
+  const dispositivo = c => ({ windows: T("PC Windows", "Windows PC"), mac: "Mac", iphone: "iPhone", ipad: "iPad", android: "Android", linux: "Linux" })[c] || T("dispositivo", "device");
   const scadeTra = t => {
     if (!isFinite(t)) return T("non scade", "never expires");
     const s = Math.max(0, (t - Date.now()) / 1000);
@@ -851,12 +840,8 @@
   function rigaPersona(L, p) {
     const r = el("div", "persona" + (p.stato === "attesa" ? " in-attesa" : "") + (p.stato === "scarica" ? " corre" : "")), testi = el("div", "pe-testi"), sopra = el("div", "sopra"), sotto = el("div", "sotto"), destra = el("div", "destra");
     const iniz = el("span", "iniziale", (p.nome || "?").trim().charAt(0).toUpperCase() || "?");
-    const paese = Paesi.trova(ipNudo(p.ip));
-    if (paese) sopra.appendChild(bandiera(paese.codice));
-    sopra.append(el("strong", "", p.nome), el("span", "tenue", p.browser));
-    const ip = ipNudo(p.ip) ? el("button", "ip", ipCorto(p.ip)) : el("span", "", p.ip || T("IP sconosciuto", "Unknown IP"));
-    if (ipNudo(p.ip)) { ip.type = "button"; ip.title = T("Mostra tutto l'indirizzo", "Show the full address"); ip.onclick = () => { ip.textContent = ip.textContent === ipCorto(p.ip) ? ipNudo(p.ip) : ipCorto(p.ip); }; }
-    sotto.appendChild(ip); if (paese) sotto.appendChild(document.createTextNode(" · " + paese.nome));
+    sopra.append(el("strong", "", p.nome));
+    sotto.appendChild(el("span", "", p.dispositivo));
     if (p.fileOra && (p.stato === "scarica" || p.stato === "accettato")) { const fo = el("span", "file-ora", (L.elenco.length > 1 ? Math.min(L.elenco.length, (p.fileFatti || 0) + 1) + T(" di ", " of ") + L.elenco.length + " · " : "") + p.fileOra.split("/").pop()); sotto.append(document.createTextNode(" · "), fo); }
     testi.append(sopra, sotto);
     if (p.stato === "scarica" || p.stato === "accettato") {
@@ -967,12 +952,12 @@
       const k = d.sessione ? "s:" + d.sessione : d.req;
       let p = L.persone.get(k);
       if (!p) {
-        p = { req: d.req, nome: d.nome, browser: browser(d.browser), ip: d.ip, stato: "attesa", byte: 0, velocita: 0, misura: 0 };
+        p = { req: d.req, nome: d.nome, dispositivo: dispositivo(d.dispositivo), stato: "attesa", byte: 0, velocita: 0, misura: 0 };
         // chi si era gia' preso un posto prima del riavvio non conta due volte e non deve chiedere di nuovo
         if (d.sessione && c.sessioni.includes(d.sessione)) { p.contato = true; p.giaAccettato = true; }
         L.persone.set(k, p);
       }
-      p.req = d.req; p.ip = d.ip || p.ip; L.perReq.set(d.req, p); return p;
+      p.req = d.req; L.perReq.set(d.req, p); return p;
     };
     const conta = (p, d) => { if (!p.contato) { c.scaricati++; p.contato = true; if (d && d.sessione && !c.sessioni.includes(d.sessione)) c.sessioni.push(d.sessione); L.salva(); } };
     const scala = p => { if (p.contato) { c.scaricati = Math.max(0, c.scaricati - 1); p.contato = false; L.salva(); } };
@@ -981,21 +966,20 @@
     L.giro = setInterval(() => { controllaChiusa(); aggiornaRiga(L); if (sel === c.id) { aggiornaTesta(L); aggiornaPersone(L); } }, 1000);
     (async () => {
       try {
-        const accetta = d => { const p = persona(d); conta(p, d); p.stato = "accettato"; L.annota(T("scarica «", "downloading: «") + d.nome + "» (" + ipCorto(d.ip) + ")"); aggiornaLink(L); return Promise.resolve(true); };
+        const accetta = d => { const p = persona(d); conta(p, d); p.stato = "accettato"; L.annota(T("scarica «", "downloading: «") + d.nome + "» (" + dispositivo(d.dispositivo) + ")"); aggiornaLink(L); return Promise.resolve(true); };
         L.attiva = await C.Mittente({
           id: c.id, segreto: c.segreto, get files() { return L.elenco; }, valida,
           // «Chiedi prima di mandare»: acceso, ogni richiesta aspetta Accetta/Rifiuta; spento, chi ha il link scarica subito (dentro scadenza e massimo)
           chiedi: d => !c.chiedere ? accetta(d) : new Promise(ok => {
-            Paesi.carica();
             const p = persona(d);
             if (p.giaAccettato) { conta(p, d); p.stato = "accettato"; L.annota("«" + d.nome + T("» si è ricollegato", "» reconnected")); aggiornaLink(L); return ok(true); }   // gia' accettato: riprende senza richiedere
             p.stato = "attesa";
             p.decidi = v => { if (p.stato !== "attesa") return; clearTimeout(p.timer); p.decidi = null;
               if (v) { conta(p, d); p.giaAccettato = true; p.stato = "accettato"; } else p.stato = "rifiutato";
-              L.annota((v ? T("accettata", "accepted") : T("rifiutata", "declined")) + T(" la richiesta di «", " the request from «") + d.nome + "» (" + ipCorto(d.ip) + ")"); aggiornaLink(L); ok(v); };
+              L.annota((v ? T("accettata", "accepted") : T("rifiutata", "declined")) + T(" la richiesta di «", " the request from «") + d.nome + "» (" + dispositivo(d.dispositivo) + ")"); aggiornaLink(L); ok(v); };
             p.timer = setTimeout(() => p.decidi && p.decidi(false), 5 * 60 * 1000);
             aggiornaLink(L);
-            avvisaThule("richiesta", { nome: d.nome, ip: ipCorto(d.ip), file: L.elenco.length === 1 ? L.elenco[0].nome : nFile(L.elenco.length) });
+            avvisaThule("richiesta", { nome: d.nome, file: L.elenco.length === 1 ? L.elenco[0].nome : nFile(L.elenco.length) });
           }),
           accetta,
           // la chat: un messaggio da chi ha il link; si risponde a tutti quelli che hanno scritto
