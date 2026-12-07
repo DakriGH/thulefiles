@@ -1,4 +1,4 @@
-/* ThuleFiles: l'impaginazione sopra base.css (impronta di Thule, sempre scuro).
+﻿/* ThuleFiles: l'impaginazione sopra base.css (impronta di Thule, sempre scuro).
    Mandare: colonna dei link (248 px) + il link scelto; sotto i 700 px una colonna sola. Ricevere: una colonna da 640 px. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -529,41 +529,11 @@ main { max-width: 1000px; }
 .rp-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-tutti { align-self: flex-end; }
 
-/* ── 2.0.23: niente salti all'apertura, Ricevi allineata a Invia, Riprendi con Scarta ── */
-html:not(.vista-pronta) main { visibility: hidden; }
-main { max-width: 1000px; }
-#zonaRicevi { max-width: none; margin: 0; }
-.stato-pillola { min-width: 112px; justify-content: center; }
-.riprendi { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
-.rp-testa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-left: 2px; }
-.rp-lista { display: flex; flex-direction: column; gap: 2px; }
-.rp-voce { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-height: 28px; padding-left: 28px; font-size: 12px; color: var(--tenue); }
-.rp-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp-tutti { align-self: flex-end; }
 
-/* ── 2.0.23: niente salti all'apertura, Ricevi allineata a Invia, Riprendi con Scarta ── */
-html:not(.vista-pronta) main { visibility: hidden; }
-main { max-width: 1000px; }
-#zonaRicevi { max-width: none; margin: 0; }
-.stato-pillola { min-width: 112px; justify-content: center; }
-.riprendi { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
-.rp-testa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-left: 2px; }
-.rp-lista { display: flex; flex-direction: column; gap: 2px; }
-.rp-voce { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-height: 28px; padding-left: 28px; font-size: 12px; color: var(--tenue); }
-.rp-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp-tutti { align-self: flex-end; }
 
-/* ── 2.0.23: niente salti all'apertura, Ricevi allineata a Invia, Riprendi con Scarta ── */
-html:not(.vista-pronta) main { visibility: hidden; }
-main { max-width: 1000px; }
-#zonaRicevi { max-width: none; margin: 0; }
-.stato-pillola { min-width: 112px; justify-content: center; }
-.riprendi { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
-.rp-testa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-left: 2px; }
-.rp-lista { display: flex; flex-direction: column; gap: 2px; }
-.rp-voce { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-height: 28px; padding-left: 28px; font-size: 12px; color: var(--tenue); }
-.rp-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp-tutti { align-self: flex-end; }
+
+
+
 @media (max-width: 480px) { .incolla .linea .campo.largo { flex: none; height: 40px; } }
 
 /* ── un solo accento: --accento cambia e tutto quello che lo usa cambia insieme, all'istante ── */
@@ -666,3 +636,11 @@ html[data-app="thule"].modo-ricevi { --verde: var(--accento); }
 .tabella th, .tabella td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--bordo); line-height: 1.45; }
 .tabella th { color: var(--tenue); font-weight: var(--grassetto); border-top: 0; }
 @media (max-width: 620px) { .tabella, .tabella tr, .tabella td { display: block; width: 100%; } .tabella tr:first-child { display: none; } .tabella tr { padding: 8px 0; border-top: 1px solid var(--bordo); } .tabella td { border: 0; padding: 3px 0; } }
+
+/* ── 03/12/2026: più chiaro. Il riquadro dove si lasciano i file è grande e invita, i tre passi si leggono, «Crea link» spento dice perché ── */
+.rilascio { height: clamp(180px, 34vh, 300px); gap: 10px; }
+.rilascio > .ico { width: 40px; height: 40px; }
+.rilascio .grande-riga { font-size: 17px; }
+.rilascio .guida { margin-top: 6px; font-size: 12.5px; }
+main { padding-top: clamp(20px, 5vh, 56px); }
+#crea:disabled { opacity: .55; cursor: not-allowed; }

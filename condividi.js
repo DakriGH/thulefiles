@@ -364,13 +364,15 @@
         if (testa.t !== "file" || testa.indice !== ind) { if (scr.annulla) await scr.annulla(); return { ok: false, perche: "risposta sconosciuta" }; }
         const prefisso = deb64(testa.prefisso), sha = new Sha256();
         opz.stato("Scarico " + f.nome + "…", "info");
+        const acc = []; let accN = 0;      // (12/2026) su disco a blocchi da 4 MiB invece di una scrittura per pezzo da 64 KiB
         for (let i = 0; i < f.totale; i++) {
           const v = await prossimo(dc);
           if (!(v instanceof Uint8Array)) { if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", v.t === "no" ? v.perche : "interrotto"); return { ok: false, perche: v.t === "no" ? v.perche : "interrotto" }; }
           let pt;
           try { pt = new Uint8Array(await cs.decrypt({ name: "AES-GCM", iv: nonce(prefisso, i), additionalData: adPezzo(L.id + "|" + ind, i, f.totale) }, k.enc, v)); }
           catch (e) { if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", "manomesso"); dc.close(); return { ok: false, perche: "manomesso" }; }
-          sha.aggiungi(pt); await scr.scrivi(pt);
+          sha.aggiungi(pt); acc.push(pt); accN += pt.length;
+          if (accN >= 4194304 || i === f.totale - 1) { const u = acc.length === 1 ? acc[0] : unisci(...acc); acc.length = 0; accN = 0; await scr.scrivi(u); }
           if (opz.avanzamento && (i % 16 === 0 || i === f.totale - 1)) opz.avanzamento(i + 1, f.totale, f, ind);
         }
         const fine = await prossimo(dc);

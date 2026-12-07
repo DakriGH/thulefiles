@@ -57,6 +57,9 @@
   const testoDi = (b, testo) => { const s = b.querySelector("span:not(.ico)"); if (s) s.textContent = testo; else b.textContent = testo; };
   const virgola = n => EN ? String(n) : String(n).replace(".", ",");
   const misura = b => b < 1048576 ? virgola((b / 1024).toFixed(1)) + " KB" : b < 1073741824 ? virgola((b / 1048576).toFixed(1)) + " MB" : virgola((b / 1073741824).toFixed(2)) + " GB";
+  // (12/2026) con un file grande l'1 % sono centinaia di MB: percentuale con un decimale e tempo che manca
+  const pc1 = p => virgola(Math.min(100, p).toFixed(1)) + " %";
+  const resta = s => !isFinite(s) || s <= 0 ? "" : s < 60 ? T("manca meno di un minuto", "less than a minute left") : s < 3600 ? T("mancano ", "") + Math.ceil(s / 60) + " min" + T("", " left") : T("mancano ", "") + Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min" + T("", " left");
   const velocita = b => b >= 1048576 ? virgola((b / 1048576).toFixed(1)) + " MB/s" : Math.round(b / 1024) + " KB/s";
   const ora = () => new Date().toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
   const nFile = n => n === 1 ? T("1 file", "1 file") : n + " file" + (EN ? "s" : "");
@@ -80,7 +83,27 @@
 
   // una notifica in basso (36 px), con Annulla quando l'azione si puo' disfare
   let notTimer = null;
-  function notifica(testo, annulla) {
+  // (03/12/2026) chi ha Thule riceve li': su Windows la pagina passa subito il link a Thule (thule://ricevi), e Thule chiede SUL PC dove
+// aprirlo (in Thule, consigliato, o nel browser), ricordando la scelta nelle sue impostazioni. Se Thule non c'e' non succede niente e si
+// riceve qui; dopo un tentativo a vuoto questo browser non riprova piu' da solo (resta il tasto «Apri con Thule»).
+const SENZA_THULE = "tf-senza-thule";
+let aggiungiDaThule = null;
+function apriInThule(link, daSolo) {
+  let andato = false; const via = () => { andato = true; };
+  window.addEventListener("blur", via, { once: true }); document.addEventListener("visibilitychange", via, { once: true });
+  location.href = "thule://ricevi" + link.slice(link.indexOf("#v1."));
+  setTimeout(() => {
+    window.removeEventListener("blur", via); document.removeEventListener("visibilitychange", via);
+    try { if (andato) localStorage.removeItem(SENZA_THULE); else localStorage.setItem(SENZA_THULE, "1"); } catch (e) {}
+    if (!andato && !daSolo) notifica(T("Thule non ha risposto: forse qui non c'è. Ricevi da questa pagina.", "Thule did not answer: it may not be here. Receive from this page."));
+  }, 2500);
+}
+function proponiThule(link) {
+  let no = false; try { no = localStorage.getItem(SENZA_THULE) === "1"; } catch (e) {}
+  if (!no && /Windows/.test(navigator.userAgent) && !/Android|iPhone|iPad/.test(navigator.userAgent)) apriInThule(link, true);
+}
+
+function notifica(testo, annulla) {
     let n = $("notifica");
     if (!n) { n = el("div", "notifica"); n.id = "notifica"; n.setAttribute("role", "status"); document.body.appendChild(n); }
     n.textContent = ""; n.append(ico("check", 16), el("span", "", testo));
@@ -166,7 +189,7 @@
     history.replaceState(null, "", location.pathname);      // il segreto esce dall'indirizzo (cronologia, schermo condiviso)
     let L; try { L = C.leggiLink(link); } catch (e) { stato("errore", T("Link non valido o incompleto.", "Invalid or incomplete link.")); q("chiedi").disabled = true; q("presenza").hidden = true; return; }
     // chi ha Thule puo' ricevere li': il link passa a Thule (thule://ricevi#v1.…), che apre ThuleFiles; si scarica solo premendo il tasto
-    if (!thule) { q("conThule").hidden = false; q("conThule").onclick = () => { location.href = "thule://ricevi" + link.slice(link.indexOf("#v1.")); }; }
+    if (!thule) { q("conThule").hidden = false; q("conThule").onclick = () => apriInThule(link, false); proponiThule(link); }
 
     // ---- presenza: acceso / spento (con l'ultima volta che QUESTO browser l'ha visto acceso) / senza rete / link non piu' valido
     const chiaveVisto = "tf-visto-" + L.id;
@@ -210,7 +233,7 @@
         const tot = Array.from(scelti).reduce((s, i) => s + elenco.files[i].misura, 0), ok = Array.from(scelti).reduce((s, i) => s + Math.min(elenco.files[i].misura, ricevuti[i] || 0), 0);
         if (q("totaleRicevi").hidden && scelti.size >= 2) mostra(q("totaleRicevi"));
         q("barraTutti").style.width = (tot ? ok * 100 / tot : 0).toFixed(1) + "%";
-        q("testoTutti").textContent = finiti.size + T(" di ", " of ") + nFile(scelti.size) + " · " + Math.floor(tot ? ok * 100 / tot : 0) + " %";
+        q("testoTutti").textContent = finiti.size + T(" di ", " of ") + nFile(scelti.size) + " · " + pc1(tot ? ok * 100 / tot : 0);
       };
       const statoFile = (i, testo, classe) => { const r = riga(i); if (!r) return; const s = r.querySelector(".stato-file"); s.textContent = testo; s.className = "stato-file " + (classe || ""); };
       const tastoDi = i => riga(i) && riga(i).querySelector(".tasto");
@@ -255,7 +278,7 @@
         totale();
       };
 
-      let t0 = 0, cadute = 0;
+      let t0 = 0, b0 = 0, cadute = 0;
       for (;;) {
         if (!(acceso && !linkNo) && !linkNo) {
           stato("attesa", acceso === false ? T("Mittente offline. Il download parte appena torna online.", "Sender offline. The download starts when it is back online.") : T("Verifica del mittente…", "Checking the sender…"));
@@ -280,9 +303,10 @@
             attese.push(ok);
           }),
           avanzamento: (fatti, tot, f, i) => {
-            if (fatti <= 16) t0 = Date.now();
-            const pc = fatti * 100 / tot, s = (Date.now() - t0) / 1000, byte = Math.min(f.misura, fatti * (elenco.pezzo || 65536));
-            statoFile(i, Math.floor(pc) + " %" + (s > 0.5 ? " · " + velocita(byte / s) : ""), "corre");
+            const pc = fatti * 100 / tot, byte = Math.min(f.misura, fatti * (elenco.pezzo || 65536));
+            if (fatti <= 16) { t0 = Date.now(); b0 = byte; }
+            const s = (Date.now() - t0) / 1000, v = s > 0.5 ? (byte - b0) / s : 0, m = v > 0 ? resta((f.misura - byte) / v) : "";
+            statoFile(i, pc1(pc) + (v > 0 ? " · " + velocita(v) + (m ? " · " + m : "") : ""), "corre");
             const r = riga(i); if (r) { const b = r.querySelector(".barra"); b.classList.add("attiva"); b.firstChild.style.width = pc.toFixed(1) + "%"; }
             ricevuti[i] = byte; totale(); q("totaleRicevi").querySelector(".barra").classList.add("attiva"); flusso(q("flussoRicevi"), "via");
             stato("attesa", T("Download di «", "Downloading “") + f.nome + T("»…", "”…"));
@@ -478,6 +502,8 @@
       disegnaScelti(nuovi);
       (async () => { for (const f of nuovi.slice(0, 40)) { const m = await faiMiniatura(f); if (m) { f._mini = m; const i = files.indexOf(f), r = $("scelti").children[i]; if (r) r.replaceChild(miniatura(m, f.name), r.firstChild); } } })();
     };
+    // (03/12/2026) «Invia con ThuleFiles» dal tasto destro di Esplora file: Thule passa le maniglie dei file e delle cartelle
+    aggiungiDaThule = async maniglie => { scegliModo("invia"); aggiungi(await daManiglie(maniglie)); };
     const daManiglie = async maniglie => {
       const presi = [];
       const leggi = async (h, cammino) => {
@@ -846,7 +872,7 @@
     testi.append(sopra, sotto);
     if (p.stato === "scarica" || p.stato === "accettato") {
       const pc = p.misura ? Math.min(100, p.byte * 100 / p.misura) : 0;
-      const val = el("span", "valori"); p.elPc = el("span", "num", Math.floor(pc) + " %"); p.elVel = el("span", "tenue", velocita(p.velocita)); val.append(p.elPc, p.elVel); destra.appendChild(val);
+      const val = el("span", "valori"); p.elPc = el("span", "num", pc1(pc)); p.elVel = el("span", "tenue", velocita(p.velocita)); val.append(p.elPc, p.elVel); destra.appendChild(val);
       const x = tasto("piccolo", "ban", T("Interrompi", "Stop"), T("Ferma il download di questa persona", "Stop this person's download")); x.onclick = () => { p.interrotto = true; if (L.attiva) L.attiva.interrompi(p.req); x.disabled = true; };
       destra.appendChild(x);
       const b = el("div", "barra attiva"), f = el("div"); f.style.width = pc.toFixed(1) + "%"; b.appendChild(f); r.appendChild(b); p.elBarra = f;
@@ -874,7 +900,7 @@
     }
   }
   function aggiornaPersone(L) {
-    for (const p of L.persone.values()) if (p.elPc && p.stato === "scarica" && p.elPc.isConnected) { const pc = p.misura ? Math.min(100, p.byte * 100 / p.misura) : 0; p.elPc.textContent = Math.floor(pc) + " %"; p.elVel.textContent = velocita(p.velocita); p.elBarra.style.width = pc.toFixed(1) + "%"; }
+    for (const p of L.persone.values()) if (p.elPc && p.stato === "scarica" && p.elPc.isConnected) { const pc = p.misura ? Math.min(100, p.byte * 100 / p.misura) : 0; p.elPc.textContent = pc1(pc); p.elVel.textContent = velocita(p.velocita) + (p.velocita > 0 && resta((p.misura - p.byte) / p.velocita) ? " · " + resta((p.misura - p.byte) / p.velocita) : ""); p.elBarra.style.width = pc.toFixed(1) + "%"; }
   }
 
   // ---- riprendere dopo un riavvio: le condivisioni ancora valide ripartono; i file si rileggono dal disco (cambiati: impronta di nuovo)
@@ -1020,6 +1046,7 @@
   // Si passa a Ricevi; i link che si stanno mandando continuano nella zona Invia
   if (thule) thule.addEventListener("message", ev => {
     const m = ev.data || {};
+    if (m.cmd === "manda") { const h = Array.from(ev.additionalObjects || []).filter(x => x && (x.kind === "file" || x.kind === "directory")); if (h.length && aggiungiDaThule) aggiungiDaThule(h).catch(() => {}); return; }
     if (m.cmd !== "ricevi" || typeof m.link !== "string") return;
     const i = m.link.indexOf("#v1."); if (i < 0) return;
     apriRicevuto(m.link.slice(i));
