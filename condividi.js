@@ -11,9 +11,14 @@
 //  - Stretta di mano sfida/risposta nei due versi prima di qualunque dato; poi chi manda vede chi chiede e accetta o rifiuta.
 //  - Pezzi da 64 KiB cifrati con AES-GCM: nonce = prefisso casuale di 4 byte (uno per scaricamento) + indice a 8 byte; dati aggiunti
 //    = id|indice|totale. Un pezzo cambiato fa fallire la decifratura e lo scaricamento si ferma. Alla fine SHA-256 del file confrontato.
+//  - (12/2026) Corsie: con un mittente nuovo (manifesto.corsie) chi riceve apre fino a 8 connessioni WebRTC (ognuna col suo controllo
+//    di congestione: su internet una sola si ferma a ~1 MB/s) e chiede i blocchi da 4 MiB («dammi»). Le corsie in piu' si negoziano
+//    DENTRO il canale gia' autenticato. Stessi pezzi, stesso nonce e stessi dati aggiunti; ogni blocco si serve una volta sola per
+//    prefisso. Se il collegamento cade, chi riceve si ricollega (stretta di mano da capo, prefisso nuovo) e riprende dal primo blocco
+//    non ancora scritto. Verso una pagina vecchia si resta a una connessione sola, come prima.
 "use strict";
 (function (glob) {
-  const VERSIONE = 1, PEZZO = 64 * 1024;
+  const VERSIONE = 1, PEZZO = 64 * 1024, BLOCCO = 64, CORSIE = 8, AVANTI = 24;   // blocco = 64 pezzi = 4 MiB; avanti: blocchi in memoria al massimo
   const BROKER = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];     // pubblici, di terzi: vedono solo messaggi cifrati
   const ICE = [{ urls: "stun:stun.l.google.com:19302" }];
   const te = new TextEncoder(), td = new TextDecoder();
@@ -183,8 +188,8 @@
 
   // la connessione WebRTC con la segnalazione autenticata: ogni SDP e candidato porta l'HMAC (conn, tipo, contenuto)
   let diagnosi = null;      // solo collaudo: funzione(testo) per seguire segnalazione e ICE
-  function nuovaConnessione(k, segnale, altro, conn, iniziatore) {
-    const pc = new RTCPeerConnection({ iceServers: ICE });
+  function nuovaConnessione(k, segnale, altro, conn, iniziatore, ice) {
+    const pc = new RTCPeerConnection(ice || { iceServers: ICE });
     if (diagnosi) { pc.oniceconnectionstatechange = () => diagnosi((iniziatore ? "R" : "M") + " ice " + pc.iceConnectionState); pc.onicegatheringstatechange = () => diagnosi((iniziatore ? "R" : "M") + " raccolta " + pc.iceGatheringState); }
     pc.onicecandidate = async ev => {
       if (!ev.candidate) return;
@@ -211,7 +216,7 @@
       const coda = dc._coda || (dc._coda = []), attesa = dc._attesa || (dc._attesa = []);
       if (!dc._agganciato) {
         dc._agganciato = true; dc.binaryType = "arraybuffer";
-        dc.onmessage = ev => { const v = typeof ev.data === "string" ? JSON.parse(ev.data) : new Uint8Array(ev.data); if (attesa.length) attesa.shift().ok(v); else coda.push(v); };
+        dc.onmessage = ev => { const v = typeof ev.data === "string" ? JSON.parse(ev.data) : new Uint8Array(ev.data); if (dc._filtro && typeof ev.data === "string" && dc._filtro(v)) return; if (attesa.length) attesa.shift().ok(v); else coda.push(v); };
         dc.onclose = () => { dc._chiuso = true; while (attesa.length) attesa.shift().ko(new Error("collegamento chiuso")); };
       }
       if (coda.length) return ok(coda.shift());
@@ -219,7 +224,20 @@
       attesa.push({ ok, ko });
     });
   }
-  async function svuota(dc) { while (dc.bufferedAmount > 4 * 1024 * 1024) await new Promise(r => { dc.bufferedAmountLowThreshold = 1024 * 1024; dc.onbufferedamountlow = () => r(); setTimeout(r, 1000); }); }
+  function chiudiCanale(dc) { if (!dc) return; try { dc.close(); } catch (e) {} if (!dc._chiuso) { dc._chiuso = true; const a = dc._attesa || []; while (a.length) a.shift().ko(new Error("collegamento chiuso")); } }
+  // una corsia in piu': la sua offerta, la risposta e i candidati passano nel canale principale, gia' autenticato dalla stretta di mano
+  function pcCorsia(ice, dc, c) {
+    const pc = new RTCPeerConnection(ice || { iceServers: ICE });
+    pc.onicecandidate = ev => { if (ev.candidate && dc.readyState === "open") dc.send(JSON.stringify({ t: "corsia-c", c, x: JSON.stringify(ev.candidate) })); };
+    return pc;
+  }
+  async function candCorsia(pc, x) {
+    if (typeof x !== "string" || x.length > 2000) return;
+    if (!pc.remoteDescription) { (pc._pendenti || (pc._pendenti = [])).push(x); return; }
+    try { await pc.addIceCandidate(JSON.parse(x)); } catch (e) {}
+  }
+  function definitivo(perche) { const e = new Error(perche); e.definitivo = true; return e; }
+  async function svuota(dc) { while (dc.bufferedAmount > 4 * 1024 * 1024) if (dc.readyState !== "open") throw new Error("collegamento chiuso"); else await new Promise(r => { dc.bufferedAmountLowThreshold = 1024 * 1024; dc.onbufferedamountlow = () => r(); setTimeout(r, 1000); }); }
   // il tipo di dispositivo, l'unica cosa (oltre al nome facoltativo) che chi scarica fa sapere a chi manda. Da una versione vecchia
   // arriva ancora il browser completo: se ne ricava solo il tipo, e il resto si butta. L'IP non si calcola, non si mostra, non si salva
   const DISPOSITIVI = ["windows", "mac", "iphone", "ipad", "android", "linux", "altro"];
@@ -234,7 +252,7 @@
   //        chiedi({req, nome, dispositivo, sessione}) -> Promise<bool>, evento(tipo, dati), manometti(bool, solo collaudo) }
   async function Mittente(opz) {
     const idB = deb64(opz.id), k = await chiavi(deb64(opz.segreto), idB);
-    const segnale = new Segnale(k.mittente, k), conn = {}, inAnticipo = {}, fermati = new Set(), avvio = Date.now();
+    const segnale = new Segnale(k.mittente, k), conn = {}, inAnticipo = {}, fermati = new Set(), sessioniFerme = new Set(), avvio = Date.now();
     segnale.su(async m => {
       const p = m.payload || {};
       if (m.type === "PING") {
@@ -243,7 +261,7 @@
         segnale.manda("PONG", m.src, { nonce: p.nonce, da: avvio, no, mac: await mac(k, "pong", p.nonce, avvio, no) });
       } else if (m.type === "OFFER") {
         if (!p.conn || conn[p.conn] || !(await macGiusto(k, p.mac, "offerta", p.conn, p.sdp))) { opz.evento("ignorata", { motivo: "offerta senza la firma giusta" }); return; }
-        const pc = nuovaConnessione(k, segnale, m.src, p.conn, false); conn[p.conn] = pc;
+        const pc = nuovaConnessione(k, segnale, m.src, p.conn, false, opz.ice); conn[p.conn] = pc;
         pc._pendenti = (inAnticipo[p.conn] || []).map(x => x.c); delete inAnticipo[p.conn];   // candidati arrivati prima dell'offerta (gia' verificati)
         pc.ondatachannel = ev => servi(ev.channel, pc, p.conn).catch(e => opz.evento("errore", { req: p.conn, testo: e.message })).finally(() => { try { pc.close(); } catch (e) {} delete conn[p.conn]; });
         await remota(pc, { type: "offer", sdp: p.sdp });
@@ -267,6 +285,8 @@
       if (chi.t !== "chi" || !(await macGiusto(k, chi.mac, "R", nS, ciao.nR))) { dc.send(JSON.stringify({ t: "no", perche: "segreto" })); throw new Error("stretta di mano fallita: segreto sbagliato"); }
       const dati = await decifraJson(k, chi.dati, "chi|" + nS);
       const nome = String(dati.nome || "").slice(0, 60) || "(senza nome)", dispositivo = tipoDispositivo(dati.dispositivo || String(dati.browser || "").slice(0, 300)), sessione = String(dati.sessione || "").slice(0, 40);
+      // fermato con «Interrompi»: la stessa pagina non riprende ricollegandosi
+      if (sessione && sessioniFerme.has(sessione)) { dc.send(JSON.stringify({ t: "no", perche: "interrotto" })); opz.evento("negata", { req, nome, perche: "interrotto" }); return; }
       let no = opz.valida();
       if (no) { dc.send(JSON.stringify({ t: "no", perche: no })); opz.evento("negata", { req, nome, perche: no }); return; }
       // «Chiedi prima di mandare»: se c'e' chiedi, decide chi manda; altrimenti si accetta da soli (dentro scadenza e massimo)
@@ -275,15 +295,60 @@
       if (no === "esaurito") no = null;      // lo scaricamento appena accettato conta gia' nel numero: qui contano solo revoca e scadenza
       if (!si || no) { dc.send(JSON.stringify({ t: "no", perche: no || "rifiutato" })); opz.evento("negata", { req, nome, perche: no || "rifiutato" }); return; }
       const files = opz.files;
-      dc.send(JSON.stringify({ t: "si", manifesto: await cifraJson(k, { files: files.map(f => ({ nome: f.nome, misura: f.misura, sha256: f.sha256, totale: Math.max(1, Math.ceil(f.misura / PEZZO)), anteprima: typeof f.anteprima === "string" && f.anteprima.length < 40000 ? f.anteprima : undefined })), pezzo: PEZZO }, "manifesto|" + nS) }));
+      // le corsie in piu' (chi riceve le apre dopo il «si»): negoziate nel canale principale, al massimo CORSIE - 1
+      const corsie = new Map(); let attuale = null, fermo = null;
+      dc._filtro = v => {
+        if (v.t === "corsia") { if (Number.isInteger(v.c) && v.c > 0 && v.c < CORSIE && !corsie.has(v.c) && typeof v.sdp === "string" && v.sdp.length < 20000) apriCorsia(v.c, v.sdp).catch(() => {}); return true; }
+        if (v.t === "corsia-c") { const x = corsie.get(v.c); if (x) candCorsia(x.pc, v.x); return true; }
+        return false;
+      };
+      async function apriCorsia(c, sdp) {
+        const pc2 = pcCorsia(opz.ice, dc, c), x = { pc: pc2, dc: null }; corsie.set(c, x);
+        pc2.ondatachannel = ev => { x.dc = ev.channel; serviCorsia(ev.channel).catch(() => {}).finally(() => { chiudiCanale(ev.channel); try { pc2.close(); } catch (e) {} }); };
+        await remota(pc2, { type: "offer", sdp });
+        const r = await pc2.createAnswer(); await pc2.setLocalDescription(r);
+        dc.send(JSON.stringify({ t: "corsia-r", c, sdp: r.sdp }));
+      }
+      async function serviCorsia(cdc) { await canaleAperto(cdc); for (;;) { const x = await prossimo(cdc); if (x.t !== "dammi") return; await serviBlocco(cdc, x); } }
+      // un blocco chiesto da chi riceve, su una corsia qualunque: ogni blocco UNA volta sola per prefisso (mai lo stesso nonce due volte)
+      async function serviBlocco(cdc, x) {
+        const a = attuale;
+        if (!a || x.indice !== a.ind || !Number.isInteger(x.b) || x.b < a.da || x.b * BLOCCO >= a.tot || a.serviti.has(x.b)) throw new Error("richiesta di blocco non valida");
+        a.serviti.add(x.b);
+        const f = a.f, i0 = x.b * BLOCCO, i1 = Math.min(a.tot, i0 + BLOCCO), pezzi = await f.leggi(i0 * PEZZO, Math.min(f.misura, i1 * PEZZO));
+        for (let j = i0; j < i1; j++) {
+          if (!fermo && opz.valida() === "revocato") fermo = "revocato";
+          if (!fermo && fermati.has(req)) { fermati.delete(req); fermo = "interrotto"; if (sessione) sessioniFerme.add(sessione); }
+          if (fermo) { try { cdc.send(JSON.stringify({ t: "no", perche: fermo })); } catch (e) {} setTimeout(() => chiudiCanale(dc), 300); throw new Error(fermo === "revocato" ? "revocato durante lo scaricamento" : "interrotto da chi manda"); }
+          const pt = pezzi.subarray((j - i0) * PEZZO, Math.min(pezzi.length, (j - i0 + 1) * PEZZO));
+          const ct = new Uint8Array(await cs.encrypt({ name: "AES-GCM", iv: nonce(a.prefisso, j), additionalData: adPezzo(opz.id + "|" + a.ind, j, a.tot) }, k.enc, pt));
+          if (opz.manometti && opz.manometti() && j === 0) ct[ct.length >> 1] ^= 1;     // solo collaudo: un pezzo cambiato in viaggio
+          await svuota(cdc); cdc.send(ct);
+          if (++a.inviati % 16 === 0 || a.inviati === a.tot) opz.evento("avanzamento", { req, indice: a.ind, fatti: a.inviati, totale: a.tot, byte: Math.min(f.misura, a.inviati * PEZZO), misura: f.misura });
+        }
+      }
+      try {
+      dc.send(JSON.stringify({ t: "si", manifesto: await cifraJson(k, { files: files.map(f => ({ nome: f.nome, misura: f.misura, sha256: f.sha256, totale: Math.max(1, Math.ceil(f.misura / PEZZO)), anteprima: typeof f.anteprima === "string" && f.anteprima.length < 40000 ? f.anteprima : undefined })), pezzo: PEZZO, corsie: CORSIE }, "manifesto|" + nS) }));
       // chi riceve chiede un file alla volta («via», indice) finche' non dice «basta»; ogni file ha il suo prefisso casuale (nonce mai ripetuti)
       for (;;) {
         const via = await prossimo(dc);
         if (via.t !== "via" || !(via.indice >= 0 && via.indice < files.length)) break;
         const ind = via.indice, f = files[ind], tot = Math.max(1, Math.ceil(f.misura / PEZZO)), prefisso = casuale(4);
+        if (via.blocchi) {
+          // chi riceve nuovo: chiede lui i blocchi, su tutte le corsie; «da» = primo blocco che gli manca (ripresa dopo una caduta)
+          const da = via.da === undefined ? 0 : via.da;
+          if (!Number.isInteger(da) || da < 0 || da * BLOCCO >= tot) break;
+          attuale = { ind, f, tot, prefisso, da, serviti: new Set(), inviati: da * BLOCCO };
+          dc.send(JSON.stringify({ t: "file", indice: ind, prefisso: b64(prefisso) }));
+          opz.evento("inizio", { req, nome, indice: ind, file: f.nome, misura: f.misura, da: Math.min(f.misura, da * BLOCCO * PEZZO) });
+          let esito;
+          for (;;) { const x = await prossimo(dc); if (x.t === "dammi") { await serviBlocco(dc, x); continue; } esito = x; break; }
+          attuale = null;
+          opz.evento("finito", { req, nome, indice: ind, file: f.nome, ok: !!(esito && esito.t === "ricevuto" && esito.ok), sha: esito && esito.sha });
+          continue;
+        }
         dc.send(JSON.stringify({ t: "file", indice: ind, prefisso: b64(prefisso) }));
         opz.evento("inizio", { req, nome, indice: ind, file: f.nome, misura: f.misura });
-        const BLOCCO = 64; // pezzi letti in una volta (4 MiB)
         for (let i = 0; i < tot; i += BLOCCO) {
           const fine = Math.min(tot, i + BLOCCO), pezzi = await f.leggi(i * PEZZO, Math.min(f.misura, fine * PEZZO));
           for (let j = i; j < fine; j++) {
@@ -300,6 +365,7 @@
         const esito = await prossimo(dc);
         opz.evento("finito", { req, nome, indice: ind, file: f.nome, ok: !!(esito && esito.t === "ricevuto" && esito.ok), sha: esito && esito.sha });
       }
+      } finally { corsie.forEach(x => { chiudiCanale(x.dc); try { x.pc.close(); } catch (e) {} }); }
       opz.evento("chiuso", { req, nome });
     }
     if (!opz.files) opz.files = [{ nome: opz.nome, misura: opz.misura, sha256: opz.sha256, leggi: opz.leggi }];   // un file solo (il collaudo di Thule)
@@ -313,43 +379,133 @@
   //   (per un file solo basta manifesto(file) -> scrittore, come prima)  ->  { ok, sha, perche }
   async function Ricevente(opz) {
     const L = leggiLink(opz.link), k = await chiavi(L.segreto, L.idB);
-    const io = "thule-r-" + hex(casuale(12)), conn = b64(casuale(12));
-    const segnale = new Segnale(io, k); let corrente = null;
-    opz.stato("Mi collego al servizio di segnalazione…", "info");
-    await segnale.apri();
-    const pc = nuovaConnessione(k, segnale, k.mittente, conn, true);
-    const dc = pc.createDataChannel("thule", { ordered: true });
-    const fallito = new Promise((_, ko) => segnale.su(async m => {
-      const p = m.payload || {};
-      if (m.type === "ANSWER" && p.conn === conn) {
-        if (!(await macGiusto(k, p.mac, "risposta", conn, p.sdp))) return ko(new Error("risposta senza la firma giusta"));
-        await remota(pc, { type: "answer", sdp: p.sdp });
-      } else if (m.type === "CANDIDATE" && p.conn === conn) await candidato(k, pc, p);
-      else if (m.type === "EXPIRE") ko(new Error("non-raggiungibile"));
-    }));
-    fallito.catch(() => {});
-    const offerta = await pc.createOffer(); await pc.setLocalDescription(offerta);
-    segnale.manda("OFFER", k.mittente, { conn, sdp: offerta.sdp, mac: await mac(k, "offerta", conn, offerta.sdp) });
-    opz.stato("Cerco chi ti ha mandato il link…", "info");
-    try { await Promise.race([canaleAperto(dc), fallito, attendi(30000).then(() => { throw new Error("non-raggiungibile"); })]); }
-    catch (e) { segnale.chiudi(); pc.close(); return { ok: false, perche: e.message === "non-raggiungibile" ? "non-raggiungibile" : e.message }; }
-    segnale.chiudi();     // da qui in poi solo il canale diretto
+    let corrente = null;
+    const chiudiSessione = s => { if (!s || !s.pc) return; (s.extra || []).forEach(x => { chiudiCanale(x.dc); try { x.pc.close(); } catch (e) {} }); chiudiCanale(s.dc); try { s.pc.close(); } catch (e) {} };
+    // segnalazione, offerta firmata, canale diretto, stretta di mano  ->  { pc, dc, m, corsie } oppure { perche }
+    async function collega(primo) {
+      const io = "thule-r-" + hex(casuale(12)), conn = b64(casuale(12));
+      const segnale = new Segnale(io, k);
+      if (primo) opz.stato("Mi collego al servizio di segnalazione…", "info");
+      try { await segnale.apri(); } catch (e) { segnale.chiudi(); throw e; }     // chiuso anche se non si apre: i tentativi della ripresa non si accumulano
+      const pc = nuovaConnessione(k, segnale, k.mittente, conn, true, opz.ice);
+      const dc = pc.createDataChannel("thule", { ordered: true });
+      const fallito = new Promise((_, ko) => segnale.su(async m => {
+        const p = m.payload || {};
+        if (m.type === "ANSWER" && p.conn === conn) {
+          if (!(await macGiusto(k, p.mac, "risposta", conn, p.sdp))) return ko(new Error("risposta senza la firma giusta"));
+          await remota(pc, { type: "answer", sdp: p.sdp });
+        } else if (m.type === "CANDIDATE" && p.conn === conn) await candidato(k, pc, p);
+        else if (m.type === "EXPIRE") ko(new Error("non-raggiungibile"));
+      }));
+      fallito.catch(() => {});
+      const offerta = await pc.createOffer(); await pc.setLocalDescription(offerta);
+      segnale.manda("OFFER", k.mittente, { conn, sdp: offerta.sdp, mac: await mac(k, "offerta", conn, offerta.sdp) });
+      if (primo) opz.stato("Cerco chi ti ha mandato il link…", "info");
+      try { await Promise.race([canaleAperto(dc), fallito, attendi(30000).then(() => { throw new Error("non-raggiungibile"); })]); }
+      catch (e) { segnale.chiudi(); pc.close(); return { perche: e.message === "non-raggiungibile" ? "non-raggiungibile" : e.message }; }
+      segnale.chiudi();     // da qui in poi solo il canale diretto
+      const s = { pc, dc, corsie: [dc], extra: [], nuovaCorsia: null };
+      try {
+        const nR = b64(casuale(16));
+        dc.send(JSON.stringify({ t: "ciao", v: VERSIONE, nR }));
+        const sfida = await prossimo(dc);
+        if (sfida.t === "no") { chiudiSessione(s); return { perche: sfida.perche }; }
+        if (sfida.t !== "sfida" || !(await macGiusto(k, sfida.mac, "S", nR, sfida.nS))) { chiudiSessione(s); return { perche: "il mittente non conosce il segreto" }; }
+        dc.send(JSON.stringify({ t: "chi", mac: await mac(k, "R", sfida.nS, nR), dati: await cifraJson(k, { nome: opz.nome, dispositivo: tipoDispositivo(navigator.userAgent), sessione: opz.sessione || "" }, "chi|" + sfida.nS) }));
+        if (primo) opz.stato("In attesa che chi manda accetti la tua richiesta…", "attesa");
+        const r = await prossimo(dc);
+        if (r.t === "no") { chiudiSessione(s); return { perche: r.perche }; }
+        if (r.t !== "si") { chiudiSessione(s); return { perche: "risposta sconosciuta" }; }
+        s.m = await decifraJson(k, r.manifesto, "manifesto|" + sfida.nS);
+        if (!Array.isArray(s.m.files) || !s.m.files.length) { chiudiSessione(s); return { perche: "elenco dei file vuoto" }; }
+        if (s.m.corsie > 1) apriCorsie(s, Math.min(CORSIE, s.m.corsie | 0));
+        return s;
+      } catch (e) { chiudiSessione(s); return { perche: e.message === "collegamento chiuso" ? "caduto" : e.message }; }
+    }
+    // le corsie in piu': offerta, risposta e candidati nel canale principale; ognuna lavora appena si apre
+    function apriCorsie(s, n) {
+      s.dc._filtro = v => {
+        const x = s.extra[v.c - 1];
+        if (v.t === "corsia-r") { if (x && typeof v.sdp === "string") remota(x.pc, { type: "answer", sdp: v.sdp }).catch(() => {}); return true; }
+        if (v.t === "corsia-c") { if (x) candCorsia(x.pc, v.x); return true; }
+        return false;
+      };
+      for (let c = 1; c < n; c++) {
+        const pc = pcCorsia(opz.ice, s.dc, c), cdc = pc.createDataChannel("thule-" + c, { ordered: true });
+        s.extra.push({ pc, dc: cdc });
+        cdc.onopen = () => { s.corsie.push(cdc); if (s.nuovaCorsia) s.nuovaCorsia(cdc); };
+        pc.createOffer().then(o => pc.setLocalDescription(o).then(() => s.dc.send(JSON.stringify({ t: "corsia", c, sdp: o.sdp })))).catch(() => {});
+      }
+    }
+    // un file a blocchi da 4 MiB chiesti su tutte le corsie, rimessi in ordine e scritti; st sopravvive alle cadute (ripresa)
+    async function aBlocchi(s, st) {
+      const f = st.f, nb = Math.ceil(f.totale / BLOCCO);
+      st.ricevuti = st.scritto * BLOCCO;
+      s.dc.send(JSON.stringify({ t: "via", indice: st.ind, blocchi: true, da: st.scritto }));
+      const testa = await Promise.race([prossimo(s.dc), attendi(30000).then(() => { throw new Error("collegamento chiuso"); })]);
+      if (testa.t === "no") throw definitivo(testa.perche);
+      if (testa.t !== "file" || testa.indice !== st.ind) throw definitivo("risposta sconosciuta");
+      const prefisso = deb64(testa.prefisso), pronti = new Map();
+      let dato = st.scritto, catena = Promise.resolve(), attese = [], ultimo = Date.now(), vivo = true, fatto, rotto;
+      const fine = new Promise((ok, ko) => { fatto = ok; rotto = ko; });
+      const sveglia = () => { const a = attese; attese = []; a.forEach(r => r()); };
+      const prendi = () => !vivo || dato >= nb ? -1 : dato >= st.scritto + AVANTI ? -2 : dato++;
+      const scrivi = () => { catena = catena.then(async () => {
+        while (vivo && pronti.has(st.scritto)) { const u = pronti.get(st.scritto); pronti.delete(st.scritto); st.sha.aggiungi(u); await st.scr.scrivi(u); st.scritto++; sveglia(); }
+        if (st.scritto >= nb) fatto();
+      }).catch(e => rotto(definitivo(e.message || "scrittura non riuscita"))); };
+      const corsia = async cdc => {
+        const coda = [];      // blocchi chiesti su questa corsia (due alla volta: il flusso non si ferma tra un blocco e l'altro)
+        for (;;) {
+          while (coda.length < 2) {
+            const b = prendi();
+            if (b === -2 && !coda.length) { await new Promise(r => attese.push(r)); continue; }
+            if (b < 0) break;
+            coda.push(b); cdc.send(JSON.stringify({ t: "dammi", indice: st.ind, b }));
+          }
+          if (!coda.length) return;
+          const b = coda[0], i0 = b * BLOCCO, i1 = Math.min(f.totale, i0 + BLOCCO), pz = [];
+          for (let i = i0; i < i1; i++) {
+            const v = await prossimo(cdc);
+            if (!(v instanceof Uint8Array)) throw v.t === "no" ? definitivo(v.perche) : new Error("collegamento chiuso");
+            const p = cs.decrypt({ name: "AES-GCM", iv: nonce(prefisso, i), additionalData: adPezzo(L.id + "|" + st.ind, i, f.totale) }, k.enc, v);
+            p.catch(() => {}); pz.push(p); ultimo = Date.now();
+            if (opz.avanzamento && (++st.ricevuti % 16 === 0 || st.ricevuti === f.totale)) opz.avanzamento(st.ricevuti, f.totale, f, st.ind);
+          }
+          let pt; try { pt = await Promise.all(pz); } catch (e) { throw definitivo("manomesso"); }
+          coda.shift(); pronti.set(b, pt.length === 1 ? new Uint8Array(pt[0]) : unisci(...pt.map(x => new Uint8Array(x)))); scrivi();
+        }
+      };
+      const avvia = cdc => { corsia(cdc).catch(e => rotto(e)); };
+      s.corsie.filter(c => c.readyState === "open").forEach(avvia); s.nuovaCorsia = avvia;
+      const guardia = setInterval(() => { if (Date.now() - ultimo > 30000) rotto(new Error("collegamento chiuso")); }, 5000);
+      // finita o caduta: la scrittura in corso si chiude prima di tutto, cosi' «scritto» e lo SHA restano giusti per la ripresa
+      try { await fine; } finally { clearInterval(guardia); s.nuovaCorsia = null; vivo = false; await catena; sveglia(); }
+    }
+    // dopo una caduta: ci si ricollega (stretta di mano da capo, prefisso nuovo) finche' chi manda torna, fino a 30 minuti
+    async function riprendi(st) {
+      const fino = Date.now() + 30 * 60000, FERMI = ["revocato", "scaduto", "rifiutato", "segreto", "interrotto", "il mittente non conosce il segreto", "risposta sconosciuta", "elenco dei file vuoto"];
+      for (let pausa = 2000; Date.now() < fino; pausa = Math.min(15000, pausa * 2)) {
+        opz.stato("Collegamento perso: riprendo…", "info");
+        let r; try { r = await collega(false); } catch (e) { r = { perche: e.message }; }
+        if (r.m) {
+          const g = r.m.files[st.ind];
+          if (!g || g.nome !== st.f.nome || g.misura !== st.f.misura || String(g.sha256) !== String(st.f.sha256) || !(r.m.corsie >= 1)) { chiudiSessione(r); return { perche: "il file non e' piu' lo stesso" }; }
+          return r;
+        }
+        if (FERMI.includes(r.perche)) return r;
+        await attendi(pausa);
+      }
+      return { perche: "caduto" };
+    }
+
+    let s = await collega(true);
+    if (!s.m) return { ok: false, perche: s.perche };
+    const m = s.m;
     try {
-      const nR = b64(casuale(16));
-      dc.send(JSON.stringify({ t: "ciao", v: VERSIONE, nR }));
-      const sfida = await prossimo(dc);
-      if (sfida.t === "no") return { ok: false, perche: sfida.perche };
-      if (sfida.t !== "sfida" || !(await macGiusto(k, sfida.mac, "S", nR, sfida.nS))) return { ok: false, perche: "il mittente non conosce il segreto" };
-      dc.send(JSON.stringify({ t: "chi", mac: await mac(k, "R", sfida.nS, nR), dati: await cifraJson(k, { nome: opz.nome, dispositivo: tipoDispositivo(navigator.userAgent), sessione: opz.sessione || "" }, "chi|" + sfida.nS) }));
-      opz.stato("In attesa che chi manda accetti la tua richiesta…", "attesa");
-      const r = await prossimo(dc);
-      if (r.t === "no") return { ok: false, perche: r.perche };
-      if (r.t !== "si") return { ok: false, perche: "risposta sconosciuta" };
-      const m = await decifraJson(k, r.manifesto, "manifesto|" + sfida.nS);
-      if (!Array.isArray(m.files) || !m.files.length) return { ok: false, perche: "elenco dei file vuoto" };
       if (opz.elenco) opz.elenco(m);
       let prossimoFile = opz.prossimoFile;
-      if (!prossimoFile) { let fatto = false; prossimoFile = async () => { if (fatto) return null; fatto = true; const s = await opz.manifesto(Object.assign({ pezzo: m.pezzo }, m.files[0])); return s ? { indice: 0, scrittore: s } : null; }; }
+      if (!prossimoFile) { let fatto = false; prossimoFile = async () => { if (fatto) return null; fatto = true; const sc = await opz.manifesto(Object.assign({ pezzo: m.pezzo }, m.files[0])); return sc ? { indice: 0, scrittore: sc } : null; }; }
       let tuttiOk = true, ultimoSha = "", uno = 0; corrente = null;
       for (;;) {
         let scelta;
@@ -358,39 +514,57 @@
         const ind = scelta.indice, f = m.files[ind], scr = scelta.scrittore;
         if (!f || !scr) break;
         corrente = { ind, scr };
-        dc.send(JSON.stringify({ t: "via", indice: ind }));
-        const testa = await prossimo(dc);
-        if (testa.t === "no") { if (scr.annulla) await scr.annulla(); return { ok: false, perche: testa.perche }; }
-        if (testa.t !== "file" || testa.indice !== ind) { if (scr.annulla) await scr.annulla(); return { ok: false, perche: "risposta sconosciuta" }; }
-        const prefisso = deb64(testa.prefisso), sha = new Sha256();
-        opz.stato("Scarico " + f.nome + "…", "info");
-        const acc = []; let accN = 0;      // (12/2026) su disco a blocchi da 4 MiB invece di una scrittura per pezzo da 64 KiB
-        for (let i = 0; i < f.totale; i++) {
-          const v = await prossimo(dc);
-          if (!(v instanceof Uint8Array)) { if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", v.t === "no" ? v.perche : "interrotto"); return { ok: false, perche: v.t === "no" ? v.perche : "interrotto" }; }
-          let pt;
-          try { pt = new Uint8Array(await cs.decrypt({ name: "AES-GCM", iv: nonce(prefisso, i), additionalData: adPezzo(L.id + "|" + ind, i, f.totale) }, k.enc, v)); }
-          catch (e) { if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", "manomesso"); dc.close(); return { ok: false, perche: "manomesso" }; }
-          sha.aggiungi(pt); acc.push(pt); accN += pt.length;
-          if (accN >= 4194304 || i === f.totale - 1) { const u = acc.length === 1 ? acc[0] : unisci(...acc); acc.length = 0; accN = 0; await scr.scrivi(u); }
-          if (opz.avanzamento && (i % 16 === 0 || i === f.totale - 1)) opz.avanzamento(i + 1, f.totale, f, ind);
+        let h, ok;
+        if (m.corsie >= 1) {
+          // mittente nuovo: a blocchi, su tutte le corsie, con la ripresa
+          const st = { ind, f, scr, sha: new Sha256(), scritto: 0, ricevuti: 0 };
+          opz.stato("Scarico " + f.nome + "…", "info");
+          for (;;) {
+            try { await aBlocchi(s, st); break; }
+            catch (e) {
+              chiudiSessione(s);
+              const r = e.definitivo ? { perche: e.message } : await riprendi(st);
+              if (!r.m) { corrente = null; if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", r.perche === "caduto" ? "caduto" : r.perche); return { ok: false, perche: r.perche }; }
+              s = r; opz.stato("Scarico " + f.nome + "…", "info");
+            }
+          }
+          h = st.sha.fine(); ok = h === String(f.sha256).toLowerCase();
+        } else {
+          // mittente vecchio: una connessione sola, i pezzi in fila come prima
+          s.dc.send(JSON.stringify({ t: "via", indice: ind }));
+          const testa = await prossimo(s.dc);
+          if (testa.t === "no") { if (scr.annulla) await scr.annulla(); return { ok: false, perche: testa.perche }; }
+          if (testa.t !== "file" || testa.indice !== ind) { if (scr.annulla) await scr.annulla(); return { ok: false, perche: "risposta sconosciuta" }; }
+          const prefisso = deb64(testa.prefisso), sha = new Sha256();
+          opz.stato("Scarico " + f.nome + "…", "info");
+          const acc = []; let accN = 0;      // (12/2026) su disco a blocchi da 4 MiB invece di una scrittura per pezzo da 64 KiB
+          for (let i = 0; i < f.totale; i++) {
+            const v = await prossimo(s.dc);
+            if (!(v instanceof Uint8Array)) { if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", v.t === "no" ? v.perche : "interrotto"); return { ok: false, perche: v.t === "no" ? v.perche : "interrotto" }; }
+            let pt;
+            try { pt = new Uint8Array(await cs.decrypt({ name: "AES-GCM", iv: nonce(prefisso, i), additionalData: adPezzo(L.id + "|" + ind, i, f.totale) }, k.enc, v)); }
+            catch (e) { if (scr.annulla) await scr.annulla(); if (opz.esitoFile) opz.esitoFile(ind, false, "", "manomesso"); s.dc.close(); return { ok: false, perche: "manomesso" }; }
+            sha.aggiungi(pt); acc.push(pt); accN += pt.length;
+            if (accN >= 4194304 || i === f.totale - 1) { const u = acc.length === 1 ? acc[0] : unisci(...acc); acc.length = 0; accN = 0; await scr.scrivi(u); }
+            if (opz.avanzamento && (i % 16 === 0 || i === f.totale - 1)) opz.avanzamento(i + 1, f.totale, f, ind);
+          }
+          const fine = await prossimo(s.dc);
+          h = sha.fine(); ok = fine.t === "fine" && h === String(f.sha256).toLowerCase();
         }
-        const fine = await prossimo(dc);
-        const h = sha.fine(), ok = fine.t === "fine" && h === String(f.sha256).toLowerCase();
         if (ok) await scr.chiudi(); else if (scr.annulla) await scr.annulla();
-        dc.send(JSON.stringify({ t: "ricevuto", ok, sha: h }));
         corrente = null;
+        s.dc.send(JSON.stringify({ t: "ricevuto", ok, sha: h }));
         if (opz.esitoFile) opz.esitoFile(ind, ok, h, ok ? "" : "manomesso");
         tuttiOk = tuttiOk && ok; ultimoSha = h; uno++;
       }
-      dc.send(JSON.stringify({ t: "basta" }));
-      await attendi(300); dc.close(); pc.close();
+      s.dc.send(JSON.stringify({ t: "basta" }));
+      await attendi(300); chiudiSessione(s);
       if (!uno) return { ok: false, perche: "annullato" };
       return tuttiOk ? { ok: true, sha: ultimoSha, manifesto: m } : { ok: false, perche: "manomesso", sha: ultimoSha };
     } catch (e) {
-      // il collegamento e' caduto a meta': il file in corso si scarta (si riprende da capo), quelli finiti restano
+      // il collegamento e' caduto a meta' (mittente vecchio, o tra un file e l'altro): il file in corso si scarta, quelli finiti restano
       if (corrente) { try { if (corrente.scr.annulla) await corrente.scr.annulla(); } catch (x) {} if (opz.esitoFile) opz.esitoFile(corrente.ind, false, "", "caduto"); }
-      try { pc.close(); } catch (x) {}
+      chiudiSessione(s);
       return { ok: false, perche: e.message === "collegamento chiuso" ? "caduto" : e.message };
     }
   }

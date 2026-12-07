@@ -278,7 +278,7 @@ function notifica(testo, annulla) {
         totale();
       };
 
-      let t0 = 0, b0 = 0, cadute = 0;
+      let t0 = 0, b0 = 0, f0 = 0, cadute = 0;
       for (;;) {
         if (!(acceso && !linkNo) && !linkNo) {
           stato("attesa", acceso === false ? T("Mittente offline. Il download parte appena torna online.", "Sender offline. The download starts when it is back online.") : T("Verifica del mittente…", "Checking the sender…"));
@@ -304,7 +304,8 @@ function notifica(testo, annulla) {
           }),
           avanzamento: (fatti, tot, f, i) => {
             const pc = fatti * 100 / tot, byte = Math.min(f.misura, fatti * (elenco.pezzo || 65536));
-            if (fatti <= 16) { t0 = Date.now(); b0 = byte; }
+            if (fatti <= 16 || fatti < f0) { t0 = Date.now(); b0 = byte; }      // da capo, o ripreso dopo una caduta
+            f0 = fatti;
             const s = (Date.now() - t0) / 1000, v = s > 0.5 ? (byte - b0) / s : 0, m = v > 0 ? resta((f.misura - byte) / v) : "";
             statoFile(i, pc1(pc) + (v > 0 ? " · " + velocita(v) + (m ? " · " + m : "") : ""), "corre");
             const r = riga(i); if (r) { const b = r.querySelector(".barra"); b.classList.add("attiva"); b.firstChild.style.width = pc.toFixed(1) + "%"; }
@@ -1012,8 +1013,8 @@ function notifica(testo, annulla) {
           chat: d => { L.chatDa.add(d.da); L.chat.push({ chi: d.nome || T("Anonimo", "Anonymous"), testo: d.testo, ora: ora(), mio: false }); if (sel !== L.c.id || L.scheda !== "chat" || modo !== "invia" || document.hidden) { L.nonLetti++; notifica("«" + (d.nome || T("Anonimo", "Anonymous")) + "»: " + d.testo.slice(0, 60)); avvisaThule("chat", { nome: d.nome || T("Anonimo", "Anonymous") }); } disegnaChat(L); aggiornaLink(L); aggiornaTitolo(); },
           evento: (tipo, d) => {
             const p0 = d.req ? L.perReq.get(d.req) : null, p = p0 && p0.req === d.req ? p0 : null;
-            if (tipo === "inizio") { L.aperti.add(d.req); if (p) { p.stato = "scarica"; p.byte = 0; p.misura = d.misura; p.fileOra = d.file; p.tInizio = 0; } }
-            else if (tipo === "avanzamento" && p) { const t = Date.now(); if (!p.tInizio) p.tInizio = t; else p.velocita = d.byte * 1000 / Math.max(1, t - p.tInizio); p.byte = d.byte; }   // media dall'inizio: all'avvio si riempie solo il buffer
+            if (tipo === "inizio") { L.aperti.add(d.req); if (p) { p.stato = "scarica"; p.byte = p.b0 = d.da || 0; p.misura = d.misura; p.fileOra = d.file; p.tInizio = 0; } }   // da: ripreso a meta'
+            else if (tipo === "avanzamento" && p) { const t = Date.now(); if (!p.tInizio) p.tInizio = t; else p.velocita = (d.byte - (p.b0 || 0)) * 1000 / Math.max(1, t - p.tInizio); p.byte = d.byte; }   // media dall'inizio: all'avvio si riempie solo il buffer
             else if (tipo === "finito") { L.aperti.delete(d.req); if (p) { const ok = p.okF || (p.okF = new Set()), ko = p.koF || (p.koF = new Set()); if (d.ok) { ok.add(d.indice); ko.delete(d.indice); } else ko.add(d.indice); p.fileFatti = ok.size; p.fileKo = ko.size; p.stato = "accettato"; } L.annota("«" + d.file + (d.ok ? T("» scaricato e verificato da «", "» downloaded and verified by «") : T("» NON verificato da «", "» NOT verified by «")) + d.nome + "»"); }
             else if (tipo === "chiuso" && p) {
               const ok = (p.fileFatti || 0) > 0 && !p.fileKo; p.stato = ok ? "scaricato" : "errore";
